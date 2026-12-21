@@ -214,7 +214,8 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 
 /**
  * Draws on a canvas you own and size. Returns null where WebGL is off. `from` and `morph` (0 to 1) draw a shape turning into
- * another. `x` and `y` leave room to its left and under it, for more than one light on a canvas.
+ * another. `x` and `y` leave room to its left and under it, for more than one light on a canvas. Ask `ready` before the
+ * first drawing: until the graphics chip has the shader, a drawing holds the whole page up.
  */
 export function createLight(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false });
@@ -231,21 +232,27 @@ export function createLight(canvas: HTMLCanvasElement) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const corner = gl.getAttribLocation(program, 'a');
-  gl.enableVertexAttribArray(corner);
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  const beside = gl.getExtension('KHR_parallel_shader_compile');
 
-  const names =
-    'res size place origin shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
-      ' ',
-    );
-  const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
+  let at: Record<string, WebGLUniformLocation | null> | undefined;
+  const begin = () => {
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const corner = gl.getAttribLocation(program, 'a');
+    gl.enableVertexAttribArray(corner);
+    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+    const names =
+      'res size place origin shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
+        ' ',
+      );
+    return Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
+  };
 
-  return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1, x = 0, y = 0) => {
+  /** Returns false where the chip could not make the shader, and nothing is drawn. */
+  const draw = (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1, x = 0, y = 0) => {
+    if (!at && !gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    at ??= begin();
     gl.viewport(x, y, width, height);
     gl.uniform2f(at.res, width, height);
     // Its top left corner. WebGL counts from the bottom.
@@ -275,7 +282,12 @@ export function createLight(canvas: HTMLCanvasElement) {
     gl.uniform1f(at.back, g.transparent ? 0 : 1);
     for (const key of ['top', 'bottom', 'glow', 'rim'] as const) gl.uniform3fv(at[key], rgb(g[key]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
   };
+  /** A browser that cannot tell says yes, and its first drawing waits for the shader. */
+  draw.ready = (): boolean =>
+    Boolean(at) || !beside || gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR) || gl.isContextLost();
+  return draw;
 }
 
 /** Fast off the mark, a long soft landing. */
@@ -319,6 +331,11 @@ export function RimLight({
 
     const paint = (now: number) => {
       frame = 0;
+      // Until the chip has the shader, the background stands in for the light.
+      if (draw && !draw.ready()) {
+        frame = requestAnimationFrame(paint);
+        return;
+      }
       const { light: g, morph: time, onTurn: tell } = latest.current;
       if (g.shape !== shape) {
         from = shape;

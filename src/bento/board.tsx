@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 
-import { drawLights } from '@/light/painter';
+import { canDrawNow, drawLights } from '@/light/painter';
 import { settle, type Light } from '@/light/rim-light';
 import { pack } from '@/light/share';
 import { softToward } from '@/light/shapes';
@@ -105,6 +105,7 @@ export function Board({ board }: { board: BoardData }) {
     let time = 0;
 
     const paint = (now: number) => {
+      if (!canDrawNow()) return ask();
       const passed = last ? Math.min(now - last, 100) / 1000 : 0;
       last = now;
       if (!calm.matches) time += passed;

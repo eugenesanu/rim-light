@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { drawLights } from '@/light/painter';
+import { canDrawNow, drawLights } from '@/light/painter';
 import { createLight, type Light } from '@/light/rim-light';
 
 /** Painted when it comes near the screen, and painted again only while it is there. */
@@ -20,8 +20,14 @@ export function Picture({ light, className }: { light: Light; className?: string
   useEffect(() => {
     const canvas = ref.current!;
     let near = false;
+    let frame = 0;
     const paint = () => {
+      cancelAnimationFrame(frame);
       if (!near) return;
+      if (!canDrawNow()) {
+        frame = requestAnimationFrame(paint);
+        return;
+      }
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
@@ -45,6 +51,7 @@ export function Picture({ light, className }: { light: Light; className?: string
     );
     view.observe(canvas);
     return () => {
+      cancelAnimationFrame(frame);
       repaint.current = () => {};
       size.disconnect();
       view.disconnect();
@@ -81,11 +88,11 @@ export async function saveImage(light: Light, ratio: number) {
   const width = Math.round(ratio >= 1 ? 3840 : 3840 * ratio);
   const height = Math.round(ratio >= 1 ? 3840 / ratio : 3840);
   [canvas.width, canvas.height] = [width, height];
-  draw?.(light, width, height);
+  const drawn = draw?.(light, width, height);
   const blob = await new Promise<Blob | null>((done) =>
     canvas.toBlob(done, light.transparent ? 'image/png' : 'image/webp', 0.95),
   );
   canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
-  if (!draw || !blob) throw new Error('The picture could not be drawn');
+  if (!drawn || !blob) throw new Error('The picture could not be drawn');
   saveFile(blob, `rim-light-${width}x${height}.${blob.type.split('/')[1]}`);
 }

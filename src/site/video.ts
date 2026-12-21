@@ -63,7 +63,8 @@ export async function saveVideo(light: Light, ratio: number, tell: (part: number
     const step = light.turn ? 360 / frames : 0;
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted();
-      draw({ ...light, soft: light.soft + i * step }, width, height);
+      if (!draw({ ...light, soft: light.soft + i * step }, width, height))
+        throw new Error('The light could not be drawn');
       const time = { timestamp: i / FPS, duration: 1 / FPS };
       const sample = light.transparent
         ? new VideoSample(pixels(gl, width, height), {

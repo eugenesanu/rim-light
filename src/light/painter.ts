@@ -19,6 +19,9 @@ const painter = () => {
 /** Whether this browser can draw a light at all. */
 export const canDraw = () => Boolean(painter().draw);
 
+/** False for the moment the graphics chip takes to make the shader. Drawing then would hold the whole page up. */
+export const canDrawNow = () => painter().draw?.ready() ?? true;
+
 /** Where a light goes, in pixels from the top left corner. */
 type Spot = { light: Light; x: number; y: number; width: number; height: number; from?: Shape; morph?: number };
 
@@ -40,8 +43,10 @@ export function drawLights(spots: Spot[]) {
     if (one.height < bottom) one.height = bottom;
   }
   // WebGL counts from the bottom, a 2D canvas from the top.
-  for (const { light, x, y, width, height, from, morph } of spots)
-    draw(light, width, height, from, morph, x, canvas.height - y - height);
+  const drawn = spots.every(({ light, x, y, width, height, from, morph }) =>
+    draw(light, width, height, from, morph, x, canvas.height - y - height),
+  );
+  if (!drawn) return null;
   // Nothing of the last drawing may show through a light without a background.
   flat.globalCompositeOperation = 'copy';
   flat.drawImage(canvas, 0, 0);
