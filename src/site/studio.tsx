@@ -61,11 +61,14 @@ const ratioOf = (frame: string) => {
   return w / h;
 };
 
-const MOTION = [
-  { value: 0, label: 'Still' },
-  { value: 40, label: 'Slow' },
-  { value: 14, label: 'Fast' },
-];
+/** Seconds a turn at each step of the Movement fader. 0 stands still, and every step is about a fifth faster than the last. */
+const SPEEDS = [0, 40, 32, 26, 21, 17, 14, 11, 9, 7, 6];
+/** The step nearest to a light's own speed, which a link can set to any second. */
+const stepOf = (turn: number) => {
+  if (!turn) return 0;
+  const off = SPEEDS.map((seconds) => (seconds ? Math.abs(seconds - turn) : Infinity));
+  return off.indexOf(Math.min(...off));
+};
 
 const TAKES = [
   { value: 'prompt', label: 'Prompt' },
@@ -382,16 +385,15 @@ export function Studio({ source }: { source: string }) {
             })}
           </div>
 
-          <div className="motion">
-            <span aria-hidden>Movement</span>
-            <Switch
+          <div>
+            <Fader
               label="Movement"
-              options={MOTION}
-              value={light.turn}
-              onChange={(turn) => {
-                // Still stops the light where it is.
-                if (!turn) hold();
-                change({ turn }, `turn ${turn}`);
+              range={[0, SPEEDS.length - 1, 1]}
+              value={stepOf(light.turn)}
+              onChange={(step) => {
+                // 0 stops the light where it is.
+                if (!step) hold();
+                change({ turn: SPEEDS[step] }, 'turn');
                 setPaused(false);
               }}
             />
