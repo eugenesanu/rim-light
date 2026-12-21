@@ -21,11 +21,12 @@ It opens on `http://localhost:3480`. `npm run build` writes a static site to `ou
 - `src/light/recipes.ts`: the prompt and the React usage line.
 - `src/light/looks.ts`: the ready-made lights, Surprise me, and the travel from one light to the next.
 - `src/light/share.ts`: the settings in a link. Their order is the link's format, so add new ones to the end.
-- `src/site/`: the page.
+- `src/site/`: the page. `site.ts` holds the site's address and the author, the one place to change with the domain.
+- `src/site/llms.ts`: what AI tools read, served as `/llms.txt` and, with the component's code, `/llms-full.txt`. Its settings come from the code, so they cannot go stale.
 
 The shader and the CSS draw the same picture from the same numbers. Change a curve in one and change it in the other.
 
-To add a shape, add its name to the end of `SHAPES`, then its outline in the shader and in `shapes.ts`, its proportions in `looks.ts` and its wording in `recipes.ts`. The last two are typed maps, so typecheck catches a missing one.
+To add a shape, add its name to the end of `SHAPES`, then its outline in the shader and in `shapes.ts`, its proportions in `looks.ts` and its wording in `recipes.ts`. `looks.ts` and `recipes.ts` are typed maps, so typecheck catches a missing one.
 
 ## Checks
 
