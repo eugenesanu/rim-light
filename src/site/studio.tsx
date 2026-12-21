@@ -6,6 +6,7 @@ import { Copy, Dices, Download, Link2, Pause, Play, Undo2 } from 'lucide-react';
 import { cssCode } from '@/light/css';
 import { DEFAULT_LIGHT, SHAPES, type Light } from '@/light/rim-light';
 import { LOOKS, reshape, shuffle } from '@/light/looks';
+import { canDraw } from '@/light/painter';
 import { promptText, reactUse } from '@/light/recipes';
 import { pack, RANGES, unpack } from '@/light/share';
 import { shapePath } from '@/light/shapes';
@@ -13,7 +14,7 @@ import { shapePath } from '@/light/shapes';
 import { Code } from './code';
 import { DoKey, Fader, LiveFader, Switch, Well } from './controls';
 import { Hero } from './hero';
-import { canDraw, Picture, saveImage } from './picture';
+import { Picture, saveImage } from './picture';
 import { Stage } from './stage';
 import { STILL, videoSize } from './video-size';
 

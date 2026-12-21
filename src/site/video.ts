@@ -49,6 +49,7 @@ export async function saveVideo(light: Light, ratio: number, tell: (part: number
   try {
     if (!size || !draw || !gl) throw new Error('This browser cannot write the video');
     const { width, height, codec, bitrate } = size;
+    [canvas.width, canvas.height] = [width, height];
     const film = new VideoSampleSource({
       codec: light.transparent ? 'vp9' : 'avc',
       fullCodecString: codec,

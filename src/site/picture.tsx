@@ -2,21 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { drawLights } from '@/light/painter';
 import { createLight, type Light } from '@/light/rim-light';
-
-/** One hidden WebGL canvas draws every small picture: a browser allows only a handful of them on a page. */
-let shared: { canvas: HTMLCanvasElement; draw: ReturnType<typeof createLight> } | null = null;
-const painter = () => {
-  // A phone may take the graphics chip away while the page is in the background.
-  if (!shared || shared.canvas.getContext('webgl')?.isContextLost()) {
-    const canvas = document.createElement('canvas');
-    shared = { canvas, draw: createLight(canvas) };
-  }
-  return shared;
-};
-
-/** Whether this browser can draw a light at all. */
-export const canDraw = () => Boolean(painter().draw);
 
 /** Painted when it comes near the screen, and painted again only while it is there. */
 export function Picture({ light, className }: { light: Light; className?: string }) {
@@ -38,12 +25,13 @@ export function Picture({ light, className }: { light: Light; className?: string
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
-      const { canvas: from, draw } = painter();
-      if (!width || !height || !draw) return;
-      draw(JSON.parse(latest.current) as Light, width, height);
+      if (!width || !height) return;
+      const light = JSON.parse(latest.current) as Light;
+      const copy = drawLights([{ light, x: 0, y: 0, width, height }]);
+      if (!copy) return;
       canvas.width = width;
       canvas.height = height;
-      canvas.getContext('2d')?.drawImage(from, 0, 0);
+      copy(canvas);
     };
     repaint.current = paint;
     const size = new ResizeObserver(paint);
@@ -92,6 +80,7 @@ export async function saveImage(light: Light, ratio: number) {
   const draw = createLight(canvas);
   const width = Math.round(ratio >= 1 ? 3840 : 3840 * ratio);
   const height = Math.round(ratio >= 1 ? 3840 / ratio : 3840);
+  [canvas.width, canvas.height] = [width, height];
   draw?.(light, width, height);
   const blob = await new Promise<Blob | null>((done) =>
     canvas.toBlob(done, light.transparent ? 'image/png' : 'image/webp', 0.95),

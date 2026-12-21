@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 
-import { createLight, settle, type Light, type Shape } from '@/light/rim-light';
+import { drawLights } from '@/light/painter';
+import { settle, type Light } from '@/light/rim-light';
 import { pack } from '@/light/share';
 import { softToward } from '@/light/shapes';
 import { Mark } from '@/site/mark';
@@ -15,16 +16,6 @@ const TURN = 24;
 const BEAT = 1000 / 31;
 /** How much of a board has to be on screen before its light moves. Otherwise a tall screen would move five at once. */
 const ENOUGH = 0.4;
-
-/** One hidden WebGL canvas draws every tile of every board: a browser allows only a handful of them on a page. */
-let shared: { canvas: HTMLCanvasElement; draw: ReturnType<typeof createLight> } | null = null;
-const painter = () => {
-  if (!shared || shared.canvas.getContext('webgl')?.isContextLost()) {
-    const canvas = document.createElement('canvas');
-    shared = { canvas, draw: createLight(canvas) };
-  }
-  return shared;
-};
 
 /**
  * One board is painted in each frame of the screen, so scrolling stays smooth with several in view.
@@ -117,43 +108,41 @@ export function Board({ board }: { board: BoardData }) {
       const passed = last ? Math.min(now - last, 100) / 1000 : 0;
       last = now;
       if (!calm.matches) time += passed;
-      const { canvas: from, draw } = painter();
-      if (!draw) return;
       // A light that moves is drawn a little coarser than one that stands still, or a weak graphics chip falls behind.
       const ratio = Math.min(window.devicePixelRatio || 1, calm.matches ? 2 : 1.5);
       const outer = root.getBoundingClientRect();
+      const placeOf = (box: HTMLElement) => {
+        const { left, top } = box.getBoundingClientRect();
+        return {
+          x: Math.round((left - outer.left) * ratio),
+          y: Math.round((top - outer.top) * ratio),
+          width: Math.round(box.clientWidth * ratio),
+          height: Math.round(box.clientHeight * ratio),
+        };
+      };
+      const whole = placeOf(root);
+      const tiles = canvases.map(placeOf);
 
-      lights.forEach((light, i) => {
+      const spots = lights.map((light, i) => {
         const facing = pull[i];
         if (facing) {
           const away = ((softToward(light, ...facing) - soft[i] + 540) % 360) - 180;
           soft[i] += (((away + 540) % 360) - 180) * (1 - Math.exp(-passed * 7));
         } else if (!calm.matches) soft[i] += (passed * 360 * board.tiles[i].spin) / TURN;
-        const shown = { ...light, soft: soft[i] };
-        const stage = board.whole ? root : canvases[i];
-        const width = Math.round(stage.clientWidth * ratio);
-        const height = Math.round(stage.clientHeight * ratio);
-        if (!width || !height) return;
+        const spot = { ...(board.whole ? whole : tiles[i]), light: { ...light, soft: soft[i] } };
+        if (!board.tiles[i].morph) return spot;
+        const { shape, from, part } = grown(time);
+        return { ...spot, light: { ...spot.light, shape }, from, morph: settle(part) };
+      });
+      const copy = drawLights(spots);
+      if (!copy) return;
 
-        let before: Shape = light.shape;
-        let part = 1;
-        if (board.tiles[i].morph) {
-          const now = grown(time);
-          shown.shape = now.shape;
-          before = now.from;
-          part = settle(now.part);
-        }
-        draw(shown, width, height, before, part);
-
-        // Each tile shows its own light, or its part of the one behind them all.
-        (board.whole ? canvases : [canvases[i]]).forEach((canvas) => {
-          const [w, h] = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
-          if (canvas.width !== w) canvas.width = w;
-          if (canvas.height !== h) canvas.height = h;
-          const at = canvas.getBoundingClientRect();
-          const [x, y] = board.whole ? [(at.left - outer.left) * ratio, (at.top - outer.top) * ratio] : [0, 0];
-          canvas.getContext('2d')!.drawImage(from, -Math.round(x), -Math.round(y));
-        });
+      // Each tile shows its own light, or its part of the one behind them all.
+      canvases.forEach((canvas, i) => {
+        const { x, y, width, height } = tiles[i];
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        copy(canvas, x, y);
       });
       mine.due = now + BEAT;
       if (moves && !calm.matches) ask();

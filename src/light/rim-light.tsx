@@ -109,7 +109,7 @@ export function polygonOf(shape: Shape, width: number, height: number) {
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
 
 const FRAGMENT = `precision highp float;
-uniform vec2 res, size, place;
+uniform vec2 res, size, place, origin;
 uniform float shape, last, morph, tilt, line, blur, soft, halo, tint, grain, back;
 uniform vec3 top, bottom, glow, rim;
 // Two polygons at most, the shape's and the last one's: up to six corners each, how many, and how round.
@@ -176,7 +176,7 @@ float hash(vec2 p) {
 }
 void main() {
   float unit = min(res.x, res.y);
-  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
+  vec2 px = vec2(gl_FragCoord.x - origin.x, origin.y - gl_FragCoord.y);
   vec2 p = (px - res * (.5 + place)) / unit;
   float c = cos(tilt), s = sin(tilt);
   vec2 q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
@@ -212,7 +212,10 @@ void main() {
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-/** Draws on a canvas you own. Returns null where WebGL is off. `from` and `morph` (0 to 1) draw a shape turning into another. */
+/**
+ * Draws on a canvas you own and size. Returns null where WebGL is off. `from` and `morph` (0 to 1) draw a shape turning into
+ * another. `x` and `y` leave room to its left and under it, for more than one light on a canvas.
+ */
 export function createLight(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false });
   if (!gl) return null;
@@ -237,16 +240,16 @@ export function createLight(canvas: HTMLCanvasElement) {
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
   const names =
-    'res size place shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
+    'res size place origin shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
       ' ',
     );
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
 
-  return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1) => {
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    gl.viewport(0, 0, width, height);
+  return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1, x = 0, y = 0) => {
+    gl.viewport(x, y, width, height);
     gl.uniform2f(at.res, width, height);
+    // Its top left corner. WebGL counts from the bottom.
+    gl.uniform2f(at.origin, x, y + height);
     gl.uniform2f(at.size, g.width / 2000, g.height / 2000);
     gl.uniform1f(at.shape, SHAPES.indexOf(g.shape));
     gl.uniform1f(at.last, SHAPES.indexOf(from));
@@ -334,7 +337,11 @@ export function RimLight({
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
       const soft = g.soft + travelled;
-      if (width && height) draw?.({ ...g, soft }, width, height, from, settle(grown));
+      if (width && height) {
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        draw?.({ ...g, soft }, width, height, from, settle(grown));
+      }
       tell?.(soft);
       if ((moving || grown < 1) && seen) frame = requestAnimationFrame(paint);
     };
