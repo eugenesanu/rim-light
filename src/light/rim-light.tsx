@@ -112,26 +112,26 @@ const FRAGMENT = `precision highp float;
 uniform vec2 res, size, place, origin;
 uniform float shape, last, morph, tilt, line, blur, soft, halo, tint, grain, back;
 uniform vec3 top, bottom, glow, rim;
-// Two polygons at most, the shape's and the last one's: up to six corners each, how many, and how round.
-uniform vec2 corner[12], polygon[2];
+// Two polygons at most, the shape's and the last one's: up to six sides each (a corner, and the way to the next one),
+// how many, and how round.
+uniform vec4 side[12];
+uniform vec2 polygon[2];
 
 // Exact outside and along the edges. Inside, the edges blend, or every corner would show a crease.
 float straight(vec2 q, int which) {
-  float count = which == 0 ? polygon[0].x : polygon[1].x, near = 1e9, deep = 0.;
+  vec2 many = which == 0 ? polygon[0] : polygon[1];
+  float near = 1e9, deep = 0.;
   bool inside = true;
-  vec2 a = which == 0 ? corner[0] : corner[6], first = a;
-  for (int i = 1; i <= 6; i++) {
-    if (float(i) > count) break;
-    vec2 b = float(i) == count ? first : vec2(0.);
-    for (int k = 1; k < 12; k++) if (float(i) < count && k == i + which * 6) b = corner[k];
-    vec2 edge = b - a, p = q - a;
+  for (int i = 0; i < 6; i++) {
+    if (float(i) >= many.x) break;
+    vec4 one = which == 0 ? side[i] : side[i + 6];
+    vec2 edge = one.zw, p = q - one.xy;
     near = min(near, length(p - edge * clamp(dot(p, edge) / dot(edge, edge), 0., 1.)));
     float depth = (edge.x * p.y - edge.y * p.x) / length(edge);
     if (depth <= 0.) inside = false;
     else deep += pow(.01 / max(depth, 1e-4), 4.);
-    a = b;
   }
-  return (inside ? -.01 * pow(deep, -.25) : near) - (which == 0 ? polygon[0].y : polygon[1].y);
+  return (inside ? -.01 * pow(deep, -.25) : near) - many.y;
 }
 // The curved shapes: zero on the outline, below zero inside, above it outside.
 float curve(float kind, vec2 q) {
@@ -243,7 +243,7 @@ export function createLight(canvas: HTMLCanvasElement) {
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
     const names =
-      'res size place origin shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
+      'res size place origin shape last morph tilt line blur soft halo tint grain back top bottom glow rim side polygon'.split(
         ' ',
       );
     return Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
@@ -261,15 +261,19 @@ export function createLight(canvas: HTMLCanvasElement) {
     gl.uniform1f(at.shape, SHAPES.indexOf(g.shape));
     gl.uniform1f(at.last, SHAPES.indexOf(from));
     gl.uniform1f(at.morph, morph);
-    const corners = new Float32Array(24);
+    const sides = new Float32Array(48);
     const polygons = new Float32Array(4);
     [g.shape, from].forEach((shape, which) => {
       const polygon = polygonOf(shape, g.width / 1000, g.height / 1000);
       if (!polygon) return;
-      corners.set(polygon.corners.flat(), which * 12);
-      polygons.set([polygon.corners.length, polygon.radius], which * 2);
+      const { corners, radius } = polygon;
+      corners.forEach(([fromX, fromY], i) => {
+        const [toX, toY] = corners[(i + 1) % corners.length];
+        sides.set([fromX, fromY, toX - fromX, toY - fromY], (which * 6 + i) * 4);
+      });
+      polygons.set([corners.length, radius], which * 2);
     });
-    gl.uniform2fv(at.corner, corners);
+    gl.uniform4fv(at.side, sides);
     gl.uniform2fv(at.polygon, polygons);
     gl.uniform2f(at.place, g.x / 100, g.y / 100);
     gl.uniform1f(at.tilt, (g.tilt * Math.PI) / 180);
