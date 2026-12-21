@@ -332,6 +332,7 @@ export function RimLight({
     let shape = latest.current.light.shape;
     let from = shape;
     let began = -Infinity;
+    let drawn: typeof latest.current | null = null;
 
     const paint = (now: number) => {
       frame = 0;
@@ -348,6 +349,12 @@ export function RimLight({
       }
       const grown = calm.matches || time <= 0 ? 1 : Math.min(1, (now - began) / time);
       const moving = g.turn > 0 && !calm.matches;
+      // At 20 seconds a turn or more, 120 drawings a second look the same as 60. A change is still drawn at once.
+      if (moving && g.turn >= 20 && grown === 1 && drawn === latest.current && now - last < 9.5) {
+        frame = requestAnimationFrame(paint);
+        return;
+      }
+      drawn = latest.current;
       // A long gap (a hidden tab, a pause) is not made up for.
       if (moving && last) travelled += (Math.min(now - last, 100) / 1000 / g.turn) * 360;
       if (!moving) travelled = 0;
