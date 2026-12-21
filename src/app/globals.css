@@ -963,6 +963,13 @@ h1 {
   transform: var(--kit-press-chip);
 }
 
+.motion > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 18px;
+}
 .calm {
   display: none;
   margin-top: 10px;

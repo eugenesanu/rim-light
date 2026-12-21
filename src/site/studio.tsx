@@ -382,9 +382,10 @@ export function Studio({ source }: { source: string }) {
             })}
           </div>
 
-          <div>
+          <div className="motion">
+            <span aria-hidden>Movement</span>
             <Switch
-              label="Motion"
+              label="Movement"
               options={MOTION}
               value={light.turn}
               onChange={(turn) => {
