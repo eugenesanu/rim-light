@@ -116,6 +116,40 @@ export function softToward(g: Light, dx: number, dy: number): number {
   return Math.round((Math.atan2(vx, -vy) * 180) / Math.PI + 360) % 360;
 }
 
+/** A side (one of them is 0) or a corner of the shape's box: -1 is left or top, 1 is right or bottom. */
+export type Grip = readonly [-1 | 0 | 1, -1 | 0 | 1];
+
+/** How far a pull goes along the shape's own width and height, whatever its tilt. */
+export const alongShape = (g: Light, dx: number, dy: number) => turned(dx, dy, -g.tilt);
+
+/**
+ * The shape with a side or a corner pulled this far along its own width and height, and how far that moves its middle.
+ * The other side stays where it is, or the middle does (`centred`). `keep` holds the proportions.
+ */
+export function pulled(
+  g: Light,
+  [sideX, sideY]: Grip,
+  [pullX, pullY]: readonly [number, number],
+  [low, high]: readonly [number, number, number],
+  { keep = false, centred = false } = {},
+) {
+  const twice = centred ? 2 : 1;
+  const within = (v: number) => Math.min(high, Math.max(low, v));
+  let width = within(g.width + sideX * pullX * twice);
+  let height = within(g.height + sideY * pullY * twice);
+  if (keep) {
+    const [byX, byY] = [width / g.width, height / g.height];
+    // The side that was pulled further leads, as far as both have room.
+    const lead = Math.abs(byX - 1) > Math.abs(byY - 1) ? byX : byY;
+    const k = Math.min(high / Math.max(g.width, g.height), Math.max(low / Math.min(g.width, g.height), lead));
+    [width, height] = [g.width * k, g.height * k];
+  }
+  [width, height] = [2 * Math.round(width / 2), 2 * Math.round(height / 2)];
+  const move = centred ? 0 : 0.5;
+  const [x, y] = turned(sideX * (width - g.width) * move, sideY * (height - g.height) * move, g.tilt);
+  return { width, height, x, y };
+}
+
 /** How far the shape and its line reach from its middle, each way. */
 export function bounds(g: Light) {
   const points = Array.from({ length: 90 }, (_, i) => {

@@ -15,6 +15,7 @@ import { DoKey, Fader, Switch, Well } from './controls';
 import { Hero } from './hero';
 import { Picture, saveImage } from './picture';
 import { Stage } from './stage';
+import { STILL, videoSize } from './video-size';
 
 const icon = (shape: (typeof SHAPES)[number]) => (
   <svg viewBox="-12 -12 24 24" aria-hidden>
@@ -109,6 +110,7 @@ export function Studio({ source }: { source: string }) {
   const [take, setTake] = useState('prompt');
   const [ready, setReady] = useState(false);
   const [drawable, setDrawable] = useState(true);
+  const [filmable, setFilmable] = useState(true);
   const now = useRef(light);
   const lastEdit = useRef({ key: '', time: 0 });
 
@@ -155,6 +157,7 @@ export function Studio({ source }: { source: string }) {
     const sentFrame = query.get('f');
     if (FRAMES.some((option) => option.value === sentFrame)) setFrame(sentFrame!);
     setDrawable(Boolean(createLight(document.createElement('canvas'))));
+    videoSize(1).then((size) => setFilmable(Boolean(size)));
     setReady(true);
   }, []);
 
@@ -203,7 +206,7 @@ export function Studio({ source }: { source: string }) {
 
           <div className="strip">
             <Switch label="Picture size" options={FRAMES} value={frame} onChange={setFrame} />
-            <span className="hint">Drag the shape to move it, the dot to turn its soft side</span>
+            <span className="hint">Drag the shape, its edges, or the dot on its soft side</span>
             <div className="strip-keys">
               <DoKey
                 tip="Copy link"
@@ -280,7 +283,11 @@ export function Studio({ source }: { source: string }) {
               value={light.turn}
               onChange={(turn) => change({ turn }, `turn ${turn}`)}
             />
-            {light.turn > 0 && <p className="calm">Your system asks for less motion, so it stands still here.</p>}
+            {light.turn > 0 && (
+              <p className="calm">
+                Your system asks for less motion, so it stands still here.{filmable && ' A saved video moves.'}
+              </p>
+            )}
           </div>
 
           <div className="actions">
@@ -299,8 +306,24 @@ export function Studio({ source }: { source: string }) {
                 act={() => saveImage(light, ratio)}
                 done="Image saved"
                 failed="The image could not be saved"
+                note="4K picture"
               >
-                Save image
+                <span className="sr">Save</span> Image
+              </DoKey>
+            )}
+            {drawable && filmable && (
+              <DoKey
+                icon={<Download aria-hidden />}
+                act={async (tell, signal) => {
+                  tell(0);
+                  const { saveVideo } = await import('./video');
+                  await saveVideo(light, ratio, tell, signal);
+                }}
+                done="Video saved"
+                failed="The video could not be saved"
+                note={light.turn ? `MP4, one ${light.turn}-second loop` : `MP4, ${STILL} seconds, no motion`}
+              >
+                <span className="sr">Save</span> Video
               </DoKey>
             )}
           </div>

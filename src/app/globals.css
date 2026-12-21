@@ -98,6 +98,9 @@ canvas {
 .key-icon {
   animation: soften 200ms var(--kit-quint) backwards;
 }
+.key-part {
+  font-variant-numeric: tabular-nums;
+}
 .key[data-size='small'] {
   height: 28px;
   padding: 0 11px;
@@ -119,19 +122,22 @@ canvas {
     0 4px 10px -6px rgba(0, 0, 0, 0.5);
   color: #121212;
 }
-/* Nothing to take back yet: it keeps its place and says so by its shade. */
+/* Nothing to take back yet: it keeps its place, and says so by its shade and by not answering. */
+.key[data-off='true'] {
+  cursor: default;
+}
 .key[data-off='true'] svg {
   opacity: 0.45;
 }
 @media (hover: hover) {
-  .key:hover {
+  .key:not([data-off='true']):hover {
     background-color: #313131;
   }
   .key[data-main]:hover {
     background-color: #d2d2d2;
   }
 }
-.key:active {
+.key:not([data-off='true']):active {
   transform: var(--kit-press-key);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
@@ -439,9 +445,10 @@ h1 {
 }
 .art {
   --room: 16px;
+  --dot-rest: 0 0 0 3px rgba(18, 18, 18, 0.75), 0 2px 6px rgba(0, 0, 0, 0.5);
+  --dot-held: 0 0 0 3px rgba(18, 18, 18, 0.75), 0 0 0 8px rgba(242, 242, 242, 0.28);
   aspect-ratio: var(--ratio);
   width: min(100cqw - var(--room) * 2, (100cqh - var(--room) * 2) * var(--ratio));
-  overflow: hidden;
   border-radius: 12px;
   position: relative;
   cursor: grab;
@@ -453,6 +460,87 @@ h1 {
 }
 .art[data-dragging] {
   cursor: grabbing;
+}
+.art > canvas {
+  border-radius: inherit;
+}
+/* The shape's box, to resize it by. It may reach past the picture, so a big shape still has sides to hold. */
+.box {
+  position: absolute;
+  box-shadow:
+    0 0 0 1px rgba(242, 242, 242, 0.7),
+    0 0 0 2px rgba(18, 18, 18, 0.35);
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+.grip {
+  position: absolute;
+  /* The box's own turn is on its parent. */
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.grip::before {
+  content: '';
+  position: absolute;
+  background: #f2f2f2;
+  box-shadow: 0 0 0 1px rgba(18, 18, 18, 0.6);
+  transition:
+    opacity 120ms ease,
+    box-shadow 160ms ease,
+    transform 200ms var(--kit-quint);
+}
+/* A side is held anywhere along it, and lights up under the pointer. */
+.grip[data-pulls='x'] {
+  width: 14px;
+  height: 100%;
+}
+.grip[data-pulls='x']::before {
+  inset: 0 calc(50% - 1px);
+}
+.grip[data-pulls='y'] {
+  width: 100%;
+  height: 14px;
+}
+.grip[data-pulls='y']::before {
+  inset: calc(50% - 1px) 0;
+}
+.grip:not([data-pulls='both'], [data-held='true'])::before {
+  opacity: 0;
+}
+.grip[data-pulls='both'] {
+  width: 28px;
+  height: 28px;
+}
+.grip[data-pulls='both']::before {
+  inset: calc(50% - 4px);
+  border-radius: 2px;
+  box-shadow: var(--dot-rest);
+}
+.grip[data-pulls='both'][data-held='true']::before {
+  box-shadow: var(--dot-held);
+  transform: scale(1.25);
+}
+/* A finger needs more to land on. */
+@media (pointer: coarse) {
+  .grip[data-pulls='x'] {
+    width: 28px;
+  }
+  .grip[data-pulls='y'] {
+    height: 28px;
+  }
+  .grip[data-pulls='both'] {
+    width: 40px;
+    height: 40px;
+  }
+}
+.art[data-dragging]:not([data-dragging='size']) .box {
+  opacity: 0;
+}
+/* With no pointer to leave the picture, the lines would never go away. The corners are enough to find. */
+@media (hover: none) {
+  .art:not([data-dragging='size']) .box {
+    box-shadow: none;
+  }
 }
 /* The soft side's handle. Shown while the picture is under the pointer, and always where there is no pointer. */
 .handle {
@@ -468,25 +556,29 @@ h1 {
   inset: 13px;
   border-radius: 50%;
   background: #f2f2f2;
-  box-shadow:
-    0 0 0 3px rgba(18, 18, 18, 0.75),
-    0 2px 6px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--dot-rest);
   transition:
     opacity 160ms ease,
+    box-shadow 160ms ease,
     transform 200ms var(--kit-quint);
 }
 .art[data-dragging='aim'] .handle::before {
+  box-shadow: var(--dot-held);
   transform: scale(1.25);
 }
-.art[data-dragging='move'] .handle::before {
+.art:is([data-dragging='move'], [data-dragging='size']) .handle::before {
   opacity: 0;
 }
 @media (hover: hover) {
-  .art:not(:hover, [data-dragging]) .handle::before {
+  .art:not(:hover, [data-dragging]) :is(.handle::before, .box) {
     opacity: 0;
   }
-  .handle:hover::before {
+  .handle:hover::before,
+  .art:not([data-dragging]) .grip[data-pulls='both']:hover::before {
     transform: scale(1.25);
+  }
+  .art:not([data-dragging]) .grip:hover::before {
+    opacity: 1;
   }
 }
 /* Where the shape has jumped to: the middle, or a border. */
@@ -614,6 +706,9 @@ h1 {
 }
 .fader input {
   --cap: 14px;
+  --cap-top: #4a4a4a;
+  --cap-low: #2c2c2c;
+  --cap-edge: rgba(255, 255, 255, 0.08);
   grid-column: 1 / -1;
   width: 100%;
   height: 28px;
@@ -655,9 +750,9 @@ h1 {
   border-radius: 5px;
   background:
     linear-gradient(#f2f2f2, #f2f2f2) center / 2px 10px no-repeat,
-    linear-gradient(180deg, #4a4a4a, #2c2c2c);
+    linear-gradient(180deg, var(--cap-top), var(--cap-low));
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 0 0 1px var(--cap-edge),
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 0 0 2px var(--surface),
     0 4px 8px -2px rgba(0, 0, 0, 0.7);
@@ -671,20 +766,33 @@ h1 {
   border-radius: 5px;
   background:
     linear-gradient(#f2f2f2, #f2f2f2) center / 2px 10px no-repeat,
-    linear-gradient(180deg, #4a4a4a, #2c2c2c);
+    linear-gradient(180deg, var(--cap-top), var(--cap-low));
   box-shadow:
+    0 0 0 1px var(--cap-edge),
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 0 0 2px var(--surface),
     0 4px 8px -2px rgba(0, 0, 0, 0.7);
   cursor: grab;
 }
-.fader input:active::-webkit-slider-thumb {
-  cursor: grabbing;
-}
 @media (hover: hover) {
   .fader:hover span {
     color: var(--text);
   }
+  .fader input:hover {
+    --cap-top: #5c5c5c;
+    --cap-low: #3a3a3a;
+  }
+}
+.fader input:active {
+  --cap-top: #6a6a6a;
+  --cap-low: #464646;
+  --cap-edge: rgba(255, 255, 255, 0.34);
+}
+.fader input:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+.fader input:active::-moz-range-thumb {
+  cursor: grabbing;
 }
 .fader input:focus-visible {
   border-radius: 8px;
@@ -707,6 +815,7 @@ h1 {
   cursor: pointer;
 }
 .well input {
+  --edge: rgba(255, 255, 255, 0.16);
   width: 100%;
   height: 36px;
   padding: 0;
@@ -715,6 +824,7 @@ h1 {
   background: none;
   cursor: pointer;
   appearance: none;
+  transition: transform 160ms var(--kit-quint);
 }
 .well input::-webkit-color-swatch-wrapper {
   padding: 0;
@@ -722,10 +832,11 @@ h1 {
 .well input::-webkit-color-swatch {
   border: 0;
   border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  transition: box-shadow var(--kit-hover) ease;
 }
 .well input::-moz-color-swatch {
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--edge);
   border-radius: 10px;
 }
 .well input:focus-visible {
@@ -736,6 +847,12 @@ h1 {
   .well:hover {
     color: var(--text);
   }
+  .well:hover input {
+    --edge: rgba(255, 255, 255, 0.42);
+  }
+}
+.well:active input {
+  transform: var(--kit-press-chip);
 }
 
 .calm {
@@ -751,10 +868,17 @@ h1 {
   }
 }
 .actions {
-  display: grid;
+  display: flex;
   align-self: end;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 8px;
+}
+/* One row, or the generator outgrows one screen. Set widths, so nothing moves while a key counts. */
+.actions .key {
+  flex: 1 0 90px;
+  padding: 0 10px;
+}
+.actions .key[data-main] {
+  flex-basis: 134px;
 }
 
 /* Prompt and code ------------------------------------------------------------- */
@@ -949,6 +1073,12 @@ h2 {
   }
   .strip-keys .key:last-child {
     flex: 1;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions .key[data-main] {
+    flex-basis: 100%;
   }
   .code-head {
     padding-left: 16px;

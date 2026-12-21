@@ -4,14 +4,33 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 import { blend } from '@/light/looks';
 import { RimLight, settle, type Light } from '@/light/rim-light';
-import { bounds, softSpot, softToward } from '@/light/shapes';
+import { RANGES } from '@/light/share';
+import { alongShape, bounds, pulled, softSpot, softToward, type Grip } from '@/light/shapes';
 
 /** How close to a line, in pixels, the shape jumps onto it. */
 const PULL = 9;
 
+/** The sides, then the corners, so a corner lies on top of the sides that meet in it. */
+const GRIPS: Grip[] = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+];
+/** The arrow that points the way a grip pulls, once the shape's tilt has turned it. */
+const arrow = ([x, y]: Grip, tilt: number) => {
+  const eighth = Math.round(Math.atan2(y, x) / (Math.PI / 4) + tilt / 45);
+  return `${['ew', 'nwse', 'ns', 'nesw'][((eighth % 4) + 4) % 4]}-resize`;
+};
+
 type Spot = { at: number; guide: number };
 type Drag = {
-  kind: 'move' | 'aim';
+  kind: 'move' | 'aim' | 'size';
+  grip?: Grip;
   key: string;
   fromX: number;
   fromY: number;
@@ -42,7 +61,8 @@ const pull = (raw: number, list: Spot[], room: number) => {
 const within = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 /**
- * The picture, moved by hand: drag it to place the shape, drag the dot to turn the soft side.
+ * The picture, moved by hand: drag it to place the shape, its box to resize it, the dot to turn the soft side.
+ * On the box, Shift keeps the proportions and Alt keeps the middle in place.
  * A jump (a ready-made light, a surprise, an undo) is travelled to; a fader is followed at once.
  */
 export function Stage({
@@ -64,6 +84,8 @@ export function Stage({
   const at = useRef(light);
   const lastJump = useRef(jump);
   const drag = useRef<Drag | null>(null);
+  /** The grip in the hand. The pointer is caught by the picture, so its own :hover is gone by then. */
+  const [gripped, setGripped] = useState<Grip>();
 
   useEffect(() => {
     const show = (next: Light) => {
@@ -90,10 +112,13 @@ export function Stage({
   const press = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const kind = (event.target as HTMLElement).closest('.handle') ? 'aim' : 'move';
+    const target = event.target as HTMLElement;
+    const grip = GRIPS[Number(target.dataset.grip ?? -1)];
+    const kind = grip ? 'size' : target.closest('.handle') ? 'aim' : 'move';
     const edges = bounds(light);
     drag.current = {
       kind,
+      grip,
       key: `drag ${kind} ${Date.now()}`,
       fromX: event.clientX,
       fromY: event.clientY,
@@ -102,6 +127,39 @@ export function Stage({
       light,
     };
     setDragging(kind);
+    setGripped(grip);
+  };
+
+  const size = (
+    event: PointerEvent<HTMLDivElement>,
+    { light: start, key }: Drag,
+    grip: Grip,
+    goX: number,
+    goY: number,
+  ) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const unit = 1000 / Math.min(box.width, box.height);
+    const by = alongShape(start, goX * unit, goY * unit);
+    const how = { keep: event.shiftKey, centred: event.altKey };
+    const guide: (number | null)[] = [null, null];
+    // A side meets the frame's lines only while the shape stands straight, and only when it is free to stop there.
+    if (!start.tilt && !how.keep)
+      [wide, high].forEach((percent, axis) => {
+        if (!grip[axis]) return;
+        const from = [start.x, start.y][axis] * percent + (grip[axis] * [start.width, start.height][axis]) / 2;
+        const line = start.line / 2 / percent;
+        const room = (PULL / [box.width, box.height][axis]) * 100;
+        const to = pull((from + by[axis]) / percent, spots(-line, line), room);
+        if (to.guide === null) return;
+        by[axis] = to.value * percent - from;
+        guide[axis] = to.guide;
+      });
+    const { width, height, x, y } = pulled(start, grip, by, RANGES.width, how);
+    const place = (at: number) => Math.round(within(at, -75, 75) * 10) / 10;
+    onChange({ width, height, x: place(start.x + x / wide), y: place(start.y + y / high) }, key);
+    // As small or as big as it gets, it stops short of the line.
+    const [low, most] = RANGES.width;
+    setGuides({ x: width > low && width < most ? guide[0] : null, y: height > low && height < most ? guide[1] : null });
   };
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
@@ -120,6 +178,7 @@ export function Stage({
     // A click is not a move.
     if (!held.moved && Math.hypot(goX, goY) < 3) return;
     held.moved = true;
+    if (held.grip) return size(event, held, held.grip, goX, goY);
     const x = pull(within(start.x + (goX / box.width) * 100, -75, 75), held.x, (PULL / box.width) * 100);
     const y = pull(within(start.y + (goY / box.height) * 100, -75, 75), held.y, (PULL / box.height) * 100);
     onChange({ x: x.value, y: y.value }, held.key);
@@ -129,6 +188,7 @@ export function Stage({
   const drop = () => {
     drag.current = null;
     setDragging(null);
+    setGripped(undefined);
     setGuides({ x: null, y: null });
   };
 
@@ -139,6 +199,7 @@ export function Stage({
       className="art"
       data-ready={ready}
       data-dragging={dragging ?? undefined}
+      style={{ cursor: gripped && arrow(gripped, shown.tilt) }}
       onPointerDown={press}
       onPointerMove={move}
       onPointerUp={drop}
@@ -147,6 +208,31 @@ export function Stage({
       <RimLight {...shown} />
       {guides.x !== null && <span className="guide" data-axis="x" style={{ left: `${guides.x}%` }} />}
       {guides.y !== null && <span className="guide" data-axis="y" style={{ top: `${guides.y}%` }} />}
+      <span
+        className="box"
+        style={{
+          left: `${50 + shown.x}%`,
+          top: `${50 + shown.y}%`,
+          width: `${shown.width / wide}%`,
+          height: `${shown.height / high}%`,
+          transform: `translate(-50%, -50%) rotate(${shown.tilt}deg)`,
+        }}
+      >
+        {GRIPS.map((grip, i) => (
+          <span
+            key={i}
+            className="grip"
+            data-grip={i}
+            data-pulls={grip[0] && grip[1] ? 'both' : grip[0] ? 'x' : 'y'}
+            data-held={grip === gripped}
+            style={{
+              left: `${50 + grip[0] * 50}%`,
+              top: `${50 + grip[1] * 50}%`,
+              cursor: arrow(gripped ?? grip, shown.tilt),
+            }}
+          />
+        ))}
+      </span>
       {/* While the light travels round by itself there is no one place for the dot. */}
       {!shown.turn && (
         <span

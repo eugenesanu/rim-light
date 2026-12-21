@@ -74,7 +74,7 @@ ${SITE_URL}/?r=SETTINGS&f=FRAME opens the generator on a light. SETTINGS is thes
 
 ${order.join(', ')}
 
-FRAME is 4:3, 1:1, 16:9 or 9:16. The person can then copy that light as a prompt, React or plain CSS.
+FRAME is 4:3, 1:1, 16:9 or 9:16. The person can then copy that light as a prompt, React or plain CSS, or save it as a 4K picture or a 4K MP4 video. A light with \`turn\` saves as one seamless loop, a still one as ten seconds.
 
 ## Pages
 

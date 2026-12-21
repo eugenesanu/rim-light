@@ -46,6 +46,15 @@ export function Picture({ light, className }: { light: Light; className?: string
   );
 }
 
+export function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** The picture as a file, 3840 px on its long side. Safari cannot write WebP and hands back a PNG. */
 export async function saveImage(light: Light, ratio: number) {
   const canvas = document.createElement('canvas');
@@ -56,10 +65,5 @@ export async function saveImage(light: Light, ratio: number) {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.95));
   canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
   if (!draw || !blob) throw new Error('The picture could not be drawn');
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `rim-light-${width}x${height}.${blob.type.split('/')[1]}`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveFile(blob, `rim-light-${width}x${height}.${blob.type.split('/')[1]}`);
 }
