@@ -1056,9 +1056,6 @@ h2 {
   }
 }
 @media (max-width: 480px) {
-  .bar-keys [data-spare] {
-    display: none;
-  }
   /* The mark is enough here. Its word stays for screen readers. */
   .bar-keys .key span {
     position: absolute;

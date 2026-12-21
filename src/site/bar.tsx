@@ -11,9 +11,6 @@ export function Bar({ page }: { page?: 'home' | 'about' | 'bento' }) {
         {SITE_NAME}
       </Link>
       <nav className="bar-keys">
-        <Link className="key" data-spare href="/#made">
-          How it’s made
-        </Link>
         <Link className="key" href="/bento" aria-current={page === 'bento' ? 'page' : undefined}>
           Bento
         </Link>
