@@ -22,6 +22,7 @@ It opens on `http://localhost:3480`. `npm run build` writes a static site to `ou
 - `src/light/looks.ts`: the ready-made lights, Surprise me, and the travel from one light to the next.
 - `src/light/share.ts`: the settings in a link. Their order is the link's format, so add new ones to the end.
 - `src/site/video.ts`: the light as an MP4, made in the browser with WebCodecs and packed by [Mediabunny](https://mediabunny.dev). It loads on the first press. `video-size.ts` picks the biggest size the browser can write, and the button hides where there is none.
+- `src/bento/`: the bento grids at `/bento`. `boards.ts` holds every grid as data, so a new grid is a new entry there. `code.ts` writes the React file people copy.
 - `src/site/`: the page. `site.ts` holds the site's address and the author, the one place to change with the domain.
 - `src/site/llms.ts`: what AI tools read, served as `/llms.txt` and, with the component's code, `/llms-full.txt`. Its settings come from the code, so they cannot go stale.
 

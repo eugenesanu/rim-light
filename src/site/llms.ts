@@ -79,6 +79,7 @@ FRAME is 4:3, 1:1, 16:9 or 9:16. The person can then copy that light as a prompt
 ## Pages
 
 - [Generator](${SITE_URL}/): eight shapes, ready-made lights, a randomizer and every setting above
+- [Bento grids](${SITE_URL}/bento): ready-made grids of lights, each one copied as a single React file
 - [About](${SITE_URL}/about): who made it and why
 - [Source](${REPO}): the site and the component
 - [Everything in one file](${SITE_URL}/llms-full.txt): this text and the component's code

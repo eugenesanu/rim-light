@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { GitHubMark, Mark } from './mark';
 import { AUTHOR, REPO, SITE_NAME } from './site';
 
-export function Bar({ page }: { page?: 'home' | 'about' }) {
+export function Bar({ page }: { page?: 'home' | 'about' | 'bento' }) {
   return (
     <header className="bar">
       <Link className="brand" href="/">
@@ -13,6 +13,9 @@ export function Bar({ page }: { page?: 'home' | 'about' }) {
       <nav className="bar-keys">
         <Link className="key" data-spare href="/#made">
           How it’s made
+        </Link>
+        <Link className="key" href="/bento" aria-current={page === 'bento' ? 'page' : undefined}>
+          Bento
         </Link>
         <Link className="key" href="/about" aria-current={page === 'about' ? 'page' : undefined}>
           About
