@@ -110,7 +110,8 @@ export function Stage({
   const high = 10 * Math.max(1, 1 / ratio);
 
   const press = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    // One finger moves the light. A second one would pull it to and fro between the two.
+    if (event.button !== 0 || !event.isPrimary) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const target = event.target as HTMLElement;
     const grip = GRIPS[Number(target.dataset.grip ?? -1)];
@@ -164,7 +165,7 @@ export function Stage({
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const held = drag.current;
-    if (!held) return;
+    if (!held || !event.isPrimary) return;
     const box = event.currentTarget.getBoundingClientRect();
     const start = held.light;
     if (held.kind === 'aim') {
@@ -185,7 +186,8 @@ export function Stage({
     setGuides({ x: x.guide, y: y.guide });
   };
 
-  const drop = () => {
+  const drop = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
     drag.current = null;
     setDragging(null);
     setGripped(undefined);

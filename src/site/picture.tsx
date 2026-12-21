@@ -7,34 +7,61 @@ import { createLight, type Light } from '@/light/rim-light';
 /** One hidden WebGL canvas draws every small picture: a browser allows only a handful of them on a page. */
 let shared: { canvas: HTMLCanvasElement; draw: ReturnType<typeof createLight> } | null = null;
 const painter = () => {
-  if (!shared) {
+  // A phone may take the graphics chip away while the page is in the background.
+  if (!shared || shared.canvas.getContext('webgl')?.isContextLost()) {
     const canvas = document.createElement('canvas');
     shared = { canvas, draw: createLight(canvas) };
   }
   return shared;
 };
 
+/** Whether this browser can draw a light at all. */
+export const canDraw = () => Boolean(painter().draw);
+
+/** Painted when it comes near the screen, and painted again only while it is there. */
 export function Picture({ light, className }: { light: Light; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(light);
+  const latest = useRef(key);
+  const repaint = useRef(() => {});
+
+  useEffect(() => {
+    latest.current = key;
+    repaint.current();
+  }, [key]);
 
   useEffect(() => {
     const canvas = ref.current!;
+    let near = false;
     const paint = () => {
+      if (!near) return;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
       const { canvas: from, draw } = painter();
       if (!width || !height || !draw) return;
-      draw(JSON.parse(key) as Light, width, height);
+      draw(JSON.parse(latest.current) as Light, width, height);
       canvas.width = width;
       canvas.height = height;
       canvas.getContext('2d')?.drawImage(from, 0, 0);
     };
+    repaint.current = paint;
     const size = new ResizeObserver(paint);
     size.observe(canvas);
-    return () => size.disconnect();
-  }, [key]);
+    const view = new IntersectionObserver(
+      ([entry]) => {
+        near = entry.isIntersecting;
+        paint();
+      },
+      { rootMargin: '200px' },
+    );
+    view.observe(canvas);
+    return () => {
+      repaint.current = () => {};
+      size.disconnect();
+      view.disconnect();
+    };
+  }, []);
 
   return (
     <canvas
@@ -52,7 +79,8 @@ export function saveFile(blob: Blob, name: string) {
   link.href = url;
   link.download = name;
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  // An iPhone asks first, and the file has to be there still when the answer comes.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** The picture as a file, 3840 px on its long side. Safari cannot write WebP and hands back a PNG. */

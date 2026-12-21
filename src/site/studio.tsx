@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Copy, Dices, Download, Link2, Undo2 } from 'lucide-react';
 
 import { cssCode } from '@/light/css';
-import { createLight, DEFAULT_LIGHT, SHAPES, type Light } from '@/light/rim-light';
+import { DEFAULT_LIGHT, SHAPES, type Light } from '@/light/rim-light';
 import { LOOKS, reshape, shuffle } from '@/light/looks';
 import { promptText, reactUse } from '@/light/recipes';
 import { pack, RANGES, unpack } from '@/light/share';
@@ -13,7 +13,7 @@ import { shapePath } from '@/light/shapes';
 import { Code } from './code';
 import { DoKey, Fader, Switch, Well } from './controls';
 import { Hero } from './hero';
-import { Picture, saveImage } from './picture';
+import { canDraw, Picture, saveImage } from './picture';
 import { Stage } from './stage';
 import { STILL, videoSize } from './video-size';
 
@@ -112,6 +112,7 @@ export function Studio({ source }: { source: string }) {
   const [drawable, setDrawable] = useState(true);
   const [filmable, setFilmable] = useState(true);
   const now = useRef(light);
+  const actions = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: '', time: 0 });
 
   /** `key` names what is being changed: one long drag is one step back, however long the hand rests on the way. */
@@ -156,9 +157,22 @@ export function Studio({ source }: { source: string }) {
     }
     const sentFrame = query.get('f');
     if (FRAMES.some((option) => option.value === sentFrame)) setFrame(sentFrame!);
-    setDrawable(Boolean(createLight(document.createElement('canvas'))));
-    videoSize(1).then((size) => setFilmable(Boolean(size)));
+    setDrawable(canDraw());
     setReady(true);
+  }, []);
+
+  // Asking the browser what it can film holds a slow phone up for a quarter of a second, so it waits until the keys are near.
+  useEffect(() => {
+    const view = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        view.disconnect();
+        videoSize(1).then((size) => setFilmable(Boolean(size)));
+      },
+      { rootMargin: '400px' },
+    );
+    view.observe(actions.current!);
+    return () => view.disconnect();
   }, []);
 
   const query = `?r=${pack(light)}&f=${frame}`;
@@ -290,7 +304,7 @@ export function Studio({ source }: { source: string }) {
             )}
           </div>
 
-          <div className="actions">
+          <div className="actions" ref={actions}>
             <DoKey
               main
               icon={<Copy aria-hidden />}

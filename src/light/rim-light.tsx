@@ -323,8 +323,9 @@ export function RimLight({
       if (width && height) draw?.({ ...g, soft: g.soft + travelled }, width, height, from, settle(grown));
       if ((moving || grown < 1) && seen) frame = requestAnimationFrame(paint);
     };
+    // Off screen it waits: coming back into view asks again.
     const ask = () => {
-      if (!frame) frame = requestAnimationFrame(paint);
+      if (!frame && seen) frame = requestAnimationFrame(paint);
     };
     redraw.current = ask;
 
@@ -353,6 +354,10 @@ export function RimLight({
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', back);
       calm.removeEventListener('change', ask);
+      // A browser allows only a handful of these at once, so a canvas that has left the page gives its place back.
+      window.setTimeout(() => {
+        if (!canvas.isConnected) canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     };
   }, []);
 

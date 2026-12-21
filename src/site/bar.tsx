@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { GitHubMark, Mark } from './mark';
 import { AUTHOR, REPO, SITE_NAME } from './site';
 
-export function Bar({ page }: { page: 'home' | 'about' }) {
+export function Bar({ page }: { page?: 'home' | 'about' }) {
   return (
     <header className="bar">
       <Link className="brand" href="/">
