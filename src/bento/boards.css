@@ -61,12 +61,13 @@
   width: 100%;
   height: 100%;
 }
-/* The lights come on from the top left corner to the bottom right, the first time a board is seen. */
+/* The lights come on from the top left corner to the bottom right, the first time a board is seen. Only a lit board
+   fades: these styles can arrive after the tiles, which would then fade out first. */
 .board:not([data-lit]) canvas {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tile canvas {
+  .board[data-lit] canvas {
     transition: opacity var(--glow) ease calc(var(--late) * 45ms);
   }
 }

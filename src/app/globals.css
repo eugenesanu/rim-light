@@ -1256,7 +1256,7 @@ h2 {
 }
 
 /* A light comes on with its first drawing. The one along the bottom rises like a sun. */
-:is(.hero-art, .about-art) {
+:is(.hero-art, .about-art)[data-lit='true'] {
   transition:
     opacity var(--glow) ease,
     transform 2200ms var(--kit-quint);
