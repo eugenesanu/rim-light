@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
-import { RimLight } from '@/light/rim-light';
 import { Bar } from '@/site/bar';
+import { Horizon } from '@/site/horizon';
 import { AUTHOR, shareMeta } from '@/site/site';
 
 export const metadata = shareMeta(
@@ -13,6 +13,7 @@ export const metadata = shareMeta(
 export default function Page() {
   return (
     <div className="about">
+      <Horizon />
       <Bar page="about" />
       <main>
         <h1>{AUTHOR.name}</h1>
@@ -41,25 +42,6 @@ export default function Page() {
           </a>
         </div>
       </main>
-      {/* A planet's edge along the bottom of the page. */}
-      <div className="about-art">
-        <RimLight
-          width={5200}
-          height={3000}
-          y={160}
-          tilt={0}
-          line={7}
-          blur={60}
-          soft={315}
-          halo={85}
-          tint={78}
-          grain={7}
-          top="#121212"
-          bottom="#121212"
-          glow="#ff8a7e"
-          rim="#f2f2f2"
-        />
-      </div>
     </div>
   );
 }
