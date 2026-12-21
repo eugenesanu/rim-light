@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { Mark } from '@/site/mark';
+import { GitHubMark, Mark } from '@/site/mark';
 import { Studio } from '@/site/studio';
 
 /** The React tab shows the very file this site draws with, so what people copy is what they saw. */
@@ -15,9 +15,15 @@ export default function Page() {
           <Mark />
           Rim Light
         </span>
-        <a className="key" href="#made">
-          How it’s made
-        </a>
+        <nav className="bar-keys">
+          <a className="key" href="#made">
+            How it’s made
+          </a>
+          <a className="key" href="https://github.com/eugenesanu/rim-light" target="_blank" rel="noreferrer">
+            <GitHubMark />
+            <span>GitHub</span>
+          </a>
+        </nav>
       </header>
       <main>
         <Studio source={source} />

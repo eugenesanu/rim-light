@@ -61,11 +61,10 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
         <RimLight
           shape={TURNS[turn % TURNS.length]}
           morph={1600}
-          {...(narrow ? { width: 860, height: 1080 } : { width: 1240, height: 720 })}
+          {...(narrow ? { width: 980, height: 1160, blur: 36 } : { width: 1240, height: 720, blur: 46 })}
           y={-14}
           tilt={0}
           line={9}
-          blur={46}
           soft={180}
           halo={80}
           tint={78}
@@ -79,8 +78,7 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
       </div>
       <div className="hero-words">
         <h1>
-          Glowing shapes
-          <br />
+          Glowing shapes <br />
           for dark pages
         </h1>
         <p>Take one as a prompt for your&nbsp;AI, as code or as a picture.</p>

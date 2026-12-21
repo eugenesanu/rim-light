@@ -1,5 +1,7 @@
 # Rim Light
 
+[rim-light.vercel.app](https://rim-light.vercel.app)
+
 Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS or as a picture.
 
 ## Run it
@@ -33,3 +35,9 @@ npm run lint
 npm run format:check
 npm run build
 ```
+
+## Licence
+
+MIT. Use it in anything, paid work included.
+
+Designed and built by [Eugen Eşanu](https://eugenesanu.com), in the look of [Agent Parts](https://agentsparts.com).

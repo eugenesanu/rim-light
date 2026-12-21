@@ -280,6 +280,10 @@ canvas {
   justify-content: space-between;
   padding: 12px var(--gutter);
 }
+.bar-keys {
+  display: flex;
+  gap: 8px;
+}
 .brand {
   display: flex;
   align-items: center;
@@ -805,6 +809,14 @@ h2 {
   }
 }
 @media (max-width: 480px) {
+  /* The mark is enough here. Its word stays for screen readers. */
+  .bar-keys .key span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .strip {
     display: grid;
     gap: 8px;
