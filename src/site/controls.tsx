@@ -97,9 +97,20 @@ export function Switch<T extends string | number>({
   );
 }
 
-export function Well({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function Well({
+  label,
+  value,
+  off,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  /** Not seen in the picture right now. It still answers. */
+  off?: boolean;
+  onChange: (value: string) => void;
+}) {
   return (
-    <label className="well">
+    <label className="well" data-off={off}>
       <input type="color" value={value} onChange={(event) => onChange(event.target.value)} />
       <span>{label}</span>
     </label>

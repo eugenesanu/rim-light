@@ -19,8 +19,16 @@ export const RANGES = {
 export const COLOURS = ['top', 'bottom', 'glow', 'rim'] as const;
 const NUMBERS = Object.keys(RANGES) as (keyof typeof RANGES)[];
 
+/** What a link ends in when the light has no background. */
+export const CLEAR = 'clear';
+
 export const pack = (g: Light) =>
-  [g.shape, ...COLOURS.map((key) => g[key].slice(1)), ...NUMBERS.map((key) => g[key])].join('_');
+  [
+    g.shape,
+    ...COLOURS.map((key) => g[key].slice(1)),
+    ...NUMBERS.map((key) => g[key]),
+    ...(g.transparent ? [CLEAR] : []),
+  ].join('_');
 
 /** Reads a link's settings. Anything missing or out of range falls back, so a broken link still opens. */
 export function unpack(text: string | null): Light | null {
@@ -32,6 +40,7 @@ export function unpack(text: string | null): Light | null {
     const value = parts[i]?.toLowerCase();
     if (value && /^[0-9a-f]{6}$/.test(value)) light[key] = `#${value}`;
   });
+  light.transparent = parts[COLOURS.length + NUMBERS.length] === CLEAR;
   const old = parts.length < COLOURS.length + NUMBERS.length;
   NUMBERS.forEach((key, i) => {
     const text = parts[COLOURS.length + i];

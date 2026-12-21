@@ -62,7 +62,34 @@ export function layers(g: Light): Layer[] {
   });
 }
 
-const NOISE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='${'2 0 0 0 -.5 '.repeat(3)}0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E")`;
+/** `matrix` turns the noise into what is drawn: four rows, for red, green, blue and cover. */
+const noise = (matrix: string) =>
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='${matrix}'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E")`;
+
+const film = (g: Light) => {
+  if (!g.grain) return '';
+  // Laid over nothing, a film of noise would show as a grey sheet. So here it thins the light itself.
+  if (g.transparent) {
+    const deep = g.grain / 40;
+    return `
+
+/* Film grain, cut out of the light itself, so nothing shows where there is no light. */
+.rim-light > div {
+  mask-image: ${noise(`${'0 0 0 0 0 '.repeat(3)}${+(-2 * deep).toFixed(3)} 0 0 0 ${+(1 + deep * 0.8).toFixed(3)}`)};
+}`;
+  }
+  return `
+
+/* Film grain. It also hides the bands dark fades get. */
+.rim-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: ${+(g.grain / 25).toFixed(2)};
+  mix-blend-mode: overlay;
+  background: ${noise(`${'2 0 0 0 -.5 '.repeat(3)}0 0 0 0 1`)};
+}`;
+};
 
 export function cssCode(g: Light): string {
   const list = layers(g);
@@ -91,8 +118,7 @@ ${list.map(() => `    ${layer}`).join('\n')}
 .rim-light {
   position: relative;
   overflow: hidden;
-  container-type: size;
-  background: linear-gradient(${g.top}, ${g.bottom});
+  container-type: size;${g.transparent ? '' : `\n  background: linear-gradient(${g.top}, ${g.bottom});`}
 }
 .rim-light > svg { position: absolute; }
 .rim-light > div { position: absolute; inset: 0; isolation: isolate; }
@@ -120,20 +146,6 @@ ${list.map(() => `    ${layer}`).join('\n')}
   stroke-width: var(--line);
   filter: blur(var(--blur));
 }
-${rows}${
-    g.grain
-      ? `
-
-/* Film grain. It also hides the bands dark fades get. */
-.rim-light::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: ${+(g.grain / 25).toFixed(2)};
-  mix-blend-mode: overlay;
-  background: ${NOISE};
-}`
-      : ''
-  }
+${rows}${film(g)}
 </style>`;
 }

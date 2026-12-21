@@ -36,10 +36,18 @@ export function promptText(g: Light): string {
 Build it in the stack this project already uses, as one reusable component that fills its parent and sits behind the content. All lengths are a share of the frame's short side, so it looks the same at any size.
 
 Layers, from back to front:
-1. Background: a straight vertical fade from ${g.top} at the top to ${g.bottom} at the bottom.
+1. Background: ${
+    g.transparent
+      ? 'none. The component is transparent, and whatever is behind it shows through the shape and round it. The halo and the soft side fade out to nothing, not to black'
+      : `a straight vertical fade from ${g.top} at the top to ${g.bottom} at the bottom`
+  }.
 2. Halo: a copy of the outline in ${g.glow} at ${g.halo}% opacity, behind it, thicker and more blurred than the line at every point. It makes the white line look lit rather than grey.
 3. Line: the shape's outline with no fill, ${placed(g)}, about ${across(g.width)} wide and ${across(g.height)} high${g.tilt ? `, turned ${Math.abs(g.tilt)}° ${g.tilt > 0 ? 'clockwise' : 'anticlockwise'}` : ''}, in ${g.rim}${g.tint ? `, taking on ${g.tint}% of ${g.glow} by its softest point` : ''}. The path is in the reference below.
-4. Grain: ${g.grain ? `fine monochrome film grain at about ${g.grain}%, most visible on the light and faint in the dark. It also hides the bands dark fades get` : 'none'}.
+4. Grain: ${
+    g.grain
+      ? `fine monochrome film grain at about ${g.grain}%, ${g.transparent ? 'on the light only. Where there is no light there is no grain' : 'most visible on the light and faint in the dark. It also hides the bands dark fades get'}`
+      : 'none'
+  }.
 
 The part that makes it work, uneven blur:
 - At the ${crisp} the line is ${across(g.line)} thick and nearly sharp (blur 0.35%).
@@ -67,8 +75,11 @@ ${cssCode(g)}
 /** Only what differs from the component's own defaults, so it stays short. */
 export function reactUse(g: Light): string {
   const props = (Object.keys(DEFAULT_LIGHT) as (keyof Light)[])
-    .filter((key) => g[key] !== DEFAULT_LIGHT[key])
-    .map((key) => (typeof g[key] === 'number' ? `    ${key}={${g[key]}}` : `    ${key}="${g[key]}"`));
+    .filter((key) => g[key] !== DEFAULT_LIGHT[key] && !(g.transparent && (key === 'top' || key === 'bottom')))
+    .map((key) => {
+      if (key === 'transparent') return `    ${key}`;
+      return typeof g[key] === 'number' ? `    ${key}={${g[key]}}` : `    ${key}="${g[key]}"`;
+    });
   const tag = props.length ? `<RimLight\n${props.join('\n')}\n  />` : '<RimLight />';
   return `import { RimLight } from './rim-light';
 

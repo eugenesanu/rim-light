@@ -8,7 +8,7 @@ const percent = (part: number) => `${+(part * 100).toFixed(2)}%`;
 const lightCode = (light: Light) =>
   `{ ${(Object.keys(DEFAULT_LIGHT) as (keyof Light)[])
     .filter((key) => light[key] !== DEFAULT_LIGHT[key])
-    .map((key) => `${key}: ${typeof light[key] === 'number' ? light[key] : `'${light[key]}'`}`)
+    .map((key) => `${key}: ${typeof light[key] === 'string' ? `'${light[key]}'` : light[key]}`)
     .join(', ')} }`;
 
 const wordsCode = ({ text, size = 2, note, button, place, drop }: Words) =>

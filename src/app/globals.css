@@ -868,12 +868,15 @@ h1 {
 
 .wells {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 .well {
   display: grid;
   gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--soft);
   font-size: 12.5px;
   line-height: 18px;
@@ -909,9 +912,49 @@ h1 {
   outline: var(--ring);
   outline-offset: 2px;
 }
+/* The sign for transparent everywhere: a board of checks. */
+.checks,
+.stage[data-clear='true'] .art {
+  background: repeating-conic-gradient(var(--check) 0 25%, var(--check-gap) 0 50%) 0 0 / var(--check-size)
+    var(--check-size);
+}
+.checks {
+  --check: #8a8a8a;
+  --check-gap: #d6d6d6;
+  --check-size: 12px;
+  height: 36px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  transition:
+    box-shadow var(--kit-hover) ease,
+    transform 160ms var(--kit-quint);
+}
+/* Dark ones, so the light is judged on what it is made for. */
+.stage[data-clear='true'] .art {
+  --check: #181818;
+  --check-gap: #222222;
+  --check-size: 20px;
+}
+.well[aria-pressed='true'] {
+  color: var(--text);
+}
+.well[aria-pressed='true'] .checks {
+  box-shadow:
+    inset 0 0 0 2px var(--text),
+    inset 0 0 0 3px rgba(0, 0, 0, 0.5);
+}
+.well:active .checks {
+  transform: var(--kit-press-chip);
+}
+.well[data-off='true'] input {
+  opacity: 0.3;
+}
 @media (hover: hover) {
   .well:hover {
     color: var(--text);
+  }
+  .well:not([aria-pressed='true']):hover .checks {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
   }
   .well:hover input {
     --edge: rgba(255, 255, 255, 0.42);

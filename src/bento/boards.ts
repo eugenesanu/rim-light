@@ -82,6 +82,7 @@ const tile = (
       ...ink,
       ...light,
       turn: 0,
+      transparent: false,
     },
   };
 };

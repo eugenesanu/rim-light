@@ -1,5 +1,5 @@
 import type { Light, Shape } from '@/light/rim-light';
-import { COLOURS, RANGES } from '@/light/share';
+import { CLEAR, COLOURS, RANGES } from '@/light/share';
 
 import { AUTHOR, REPO, SITE_BLURB, SITE_NAME, SITE_URL } from './site';
 import { source } from './source';
@@ -31,6 +31,7 @@ const SETTINGS: Record<keyof Light, string> = {
   grain: 'film grain, strongest on the light, in percent',
   top: 'background colour at the top',
   bottom: 'background colour at the bottom',
+  transparent: 'leaves the background out, so the light lies on whatever is behind it',
   glow: "the halo's colour",
   rim: "the line's colour",
   turn: 'seconds the soft side takes to go once round the shape; 0 stands still',
@@ -74,7 +75,7 @@ ${SITE_URL}/?r=SETTINGS&f=FRAME opens the generator on a light. SETTINGS is thes
 
 ${order.join(', ')}
 
-FRAME is 4:3, 1:1, 16:9 or 9:16. The person can then copy that light as a prompt, React or plain CSS, or save it as a 4K picture or a 4K MP4 video. A light with \`turn\` saves as one seamless loop, a still one as ten seconds.
+One more value at the end, ${CLEAR}, leaves the background out. FRAME is 4:3, 1:1, 16:9 or 9:16. The person can then copy that light as a prompt, React or plain CSS, or save it as a 4K picture or a 4K MP4 video. Without a background the picture is a transparent PNG and the video a transparent WebM in Full HD. A light with \`turn\` saves as one seamless loop, a still one as ten seconds.
 
 ## Pages
 

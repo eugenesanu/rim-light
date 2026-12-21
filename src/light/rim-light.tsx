@@ -36,6 +36,8 @@ export type Light = {
   /** The background fades from top to bottom. */
   top: string;
   bottom: string;
+  /** Leaves the background out, so the light lies on whatever is behind it. */
+  transparent: boolean;
   /** The halo's colour, and the line's. */
   glow: string;
   rim: string;
@@ -58,6 +60,7 @@ export const DEFAULT_LIGHT: Light = {
   grain: 7,
   top: '#1a0508',
   bottom: '#5a1534',
+  transparent: false,
   glow: '#d9418c',
   rim: '#fff4f9',
   turn: 0,
@@ -107,7 +110,7 @@ const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }
 
 const FRAGMENT = `precision highp float;
 uniform vec2 res, size, place;
-uniform float shape, last, morph, tilt, line, blur, soft, halo, tint, grain;
+uniform float shape, last, morph, tilt, line, blur, soft, halo, tint, grain, back;
 uniform vec3 top, bottom, glow, rim;
 // Two polygons at most, the shape's and the last one's: up to six corners each, how many, and how round.
 uniform vec2 corner[12], polygon[2];
@@ -192,22 +195,26 @@ void main() {
   float spread = mix(.0035, max(blur, .0035), t);
   float wide = mix(line, max(line, blur * 2.4), t);
 
-  vec3 col = mix(top, bottom, px.y / res.y);
-  col = mix(col, glow, halo * stroke(d, line * 2.2 + wide * .6, .017 + spread * 1.25));
-  col = mix(col, mix(rim, glow, t * tint), stroke(d, wide, spread));
+  // Each colour is times its own cover here, so without a background the layers still blend as they should.
+  vec4 col = vec4(mix(top, bottom, px.y / res.y), 1.) * back;
+  col = mix(col, vec4(glow, 1.), halo * stroke(d, line * 2.2 + wide * .6, .017 + spread * 1.25));
+  col = mix(col, vec4(mix(rim, glow, t * tint), 1.), stroke(d, wide, spread));
   // Grain shows most on the light and least in the dark. The last bit is too fine to see and hides bands.
-  float light = dot(col, vec3(.3, .59, .11));
+  float light = dot(col.rgb, vec3(.3, .59, .11));
   vec2 cell = floor(px / max(1., floor(unit / 800. + .5)));
   float speck = hash(cell) + hash(cell + 57.) - 1.;
-  col += speck * grain * (.3 + 3.2 * light * (1. - light)) + (hash(px + 7.) - .5) / 255.;
-  gl_FragColor = vec4(col, 1.);
+  col += speck * grain * (.3 * col.a + 3.2 * light * (1. - light));
+  col.a = clamp(col.a, back, 1.);
+  // Out it goes as plain colour and cover: multiplied, the faint parts would keep too few steps of colour to save well.
+  vec3 plain = col.a > 1e-4 ? min(col.rgb / col.a, 1.) : glow;
+  gl_FragColor = vec4(plain, col.a) + (hash(px + 7.) - .5) / 255. * vec4(1., 1., 1., 1. - back);
 }`;
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 /** Draws on a canvas you own. Returns null where WebGL is off. `from` and `morph` (0 to 1) draw a shape turning into another. */
 export function createLight(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+  const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false });
   if (!gl) return null;
 
   const program = gl.createProgram();
@@ -230,7 +237,9 @@ export function createLight(canvas: HTMLCanvasElement) {
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
   const names =
-    'res size place shape last morph tilt line blur soft halo tint grain top bottom glow rim corner polygon'.split(' ');
+    'res size place shape last morph tilt line blur soft halo tint grain back top bottom glow rim corner polygon'.split(
+      ' ',
+    );
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
 
   return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1) => {
@@ -260,6 +269,7 @@ export function createLight(canvas: HTMLCanvasElement) {
     gl.uniform1f(at.halo, g.halo / 100);
     gl.uniform1f(at.tint, g.tint / 100);
     gl.uniform1f(at.grain, g.grain / 100);
+    gl.uniform1f(at.back, g.transparent ? 0 : 1);
     for (const key of ['top', 'bottom', 'glow', 'rim'] as const) gl.uniform3fv(at[key], rgb(g[key]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -375,7 +385,7 @@ export function RimLight({
         display: 'block',
         width: '100%',
         height: '100%',
-        background: `linear-gradient(${light.top}, ${light.bottom})`,
+        background: light.transparent ? undefined : `linear-gradient(${light.top}, ${light.bottom})`,
         ...style,
       }}
     />

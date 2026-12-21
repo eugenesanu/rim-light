@@ -83,14 +83,19 @@ export function saveFile(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** The picture as a file, 3840 px on its long side. Safari cannot write WebP and hands back a PNG. */
+/**
+ * The picture as a file, 3840 px on its long side. Safari cannot write WebP and hands back a PNG. A light without a
+ * background is always a PNG: more programs keep its transparency.
+ */
 export async function saveImage(light: Light, ratio: number) {
   const canvas = document.createElement('canvas');
   const draw = createLight(canvas);
   const width = Math.round(ratio >= 1 ? 3840 : 3840 * ratio);
   const height = Math.round(ratio >= 1 ? 3840 / ratio : 3840);
   draw?.(light, width, height);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.95));
+  const blob = await new Promise<Blob | null>((done) =>
+    canvas.toBlob(done, light.transparent ? 'image/png' : 'image/webp', 0.95),
+  );
   canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
   if (!draw || !blob) throw new Error('The picture could not be drawn');
   saveFile(blob, `rim-light-${width}x${height}.${blob.type.split('/')[1]}`);

@@ -74,7 +74,7 @@ const TAKES = [
 
 /** The picture built up one layer at a time, from whatever is on the stage. */
 const steps = (g: Light): { title: string; text: string; light: Light }[] => {
-  const still = { ...g, turn: 0 };
+  const still = { ...g, turn: 0, transparent: false };
   return [
     {
       title: 'Background',
@@ -116,7 +116,8 @@ const useCalm = () =>
 /** An angle as the fader shows it. */
 const whole = (degrees: number) => ((Math.round(degrees) % 360) + 360) % 360;
 
-const same = (a: Light, b: Light) => pack({ ...a, turn: 0 }) === pack({ ...b, turn: 0 });
+const same = (a: Light, b: Light) =>
+  pack({ ...a, turn: 0, transparent: false }) === pack({ ...b, turn: 0, transparent: false });
 
 export function Studio({ source }: { source: string }) {
   const [light, setLight] = useState(DEFAULT_LIGHT);
@@ -127,6 +128,7 @@ export function Studio({ source }: { source: string }) {
   const [ready, setReady] = useState(false);
   const [drawable, setDrawable] = useState(true);
   const [filmable, setFilmable] = useState(true);
+  const [near, setNear] = useState(false);
   const [paused, setPaused] = useState(false);
   const calm = useCalm();
   const now = useRef(light);
@@ -208,17 +210,25 @@ export function Studio({ source }: { source: string }) {
       ([entry]) => {
         if (!entry.isIntersecting) return;
         view.disconnect();
-        videoSize(1).then((size) => setFilmable(Boolean(size)));
+        setNear(true);
       },
       { rootMargin: '400px' },
     );
     view.observe(actions.current!);
     return () => view.disconnect();
   }, []);
+  useEffect(() => {
+    if (!near) return;
+    let asked = true;
+    videoSize(1, light.transparent).then((size) => asked && setFilmable(Boolean(size)));
+    return () => {
+      asked = false;
+    };
+  }, [near, light.transparent]);
 
   const query = `?r=${pack(light)}&f=${frame}`;
   useEffect(() => {
-    if (!ready || (same(light, DEFAULT_LIGHT) && !light.turn && frame === '4:3' && !window.location.search)) return;
+    if (!ready || (pack(light) === pack(DEFAULT_LIGHT) && frame === '4:3' && !window.location.search)) return;
     const timer = window.setTimeout(() => window.history.replaceState(null, '', query), 300);
     return () => window.clearTimeout(timer);
   }, [light, query, ready, frame]);
@@ -249,7 +259,7 @@ export function Studio({ source }: { source: string }) {
 
       <section className="studio" id="make" aria-label="Generator">
         <div className="left">
-          <div className="stage" style={{ '--ratio': ratio } as CSSProperties}>
+          <div className="stage" data-clear={light.transparent} style={{ '--ratio': ratio } as CSSProperties}>
             {drawable ? (
               <Stage light={staged} jump={jump} ratio={ratio} ready={ready} onChange={change} onTurn={onTurn}>
                 {moves && (
@@ -309,7 +319,7 @@ export function Studio({ source }: { source: string }) {
                 aria-label={look.name}
                 aria-pressed={same(look.light, light)}
                 data-tip={look.name}
-                onClick={() => leap({ ...look.light, turn: light.turn })}
+                onClick={() => leap({ ...look.light, turn: light.turn, transparent: light.transparent })}
               >
                 <Picture light={look.light} />
               </button>
@@ -345,9 +355,30 @@ export function Studio({ source }: { source: string }) {
           </div>
 
           <div className="wells">
-            {WELLS.map(([key, label]) => (
-              <Well key={key} label={label} value={light[key]} onChange={(value) => change({ [key]: value }, key)} />
-            ))}
+            <button
+              type="button"
+              className="well"
+              aria-label="Transparent background"
+              aria-pressed={light.transparent}
+              data-tip="Transparent background"
+              onClick={() => change({ transparent: !light.transparent }, `transparent ${!light.transparent}`)}
+            >
+              <span className="checks" />
+              <span>No fill</span>
+            </button>
+            {WELLS.map(([key, label]) => {
+              const behind = key === 'top' || key === 'bottom';
+              return (
+                <Well
+                  key={key}
+                  label={label}
+                  value={light[key]}
+                  off={behind && light.transparent}
+                  // A background colour brings the background back.
+                  onChange={(value) => change({ [key]: value, ...(behind && { transparent: false }) }, key)}
+                />
+              );
+            })}
           </div>
 
           <div>
@@ -385,7 +416,7 @@ export function Studio({ source }: { source: string }) {
                 act={() => saveImage(seen(), ratio)}
                 done="Image saved"
                 failed="The image could not be saved"
-                note={light.turn ? 'The frame you see, as a 4K picture' : '4K picture'}
+                note={`${light.turn ? 'The frame you see, ' : ''}4K ${light.transparent ? 'transparent PNG' : 'picture'}`}
               >
                 <span className="sr">Save</span> {light.turn ? 'Frame' : 'Image'}
               </DoKey>
@@ -401,7 +432,13 @@ export function Studio({ source }: { source: string }) {
                 }}
                 done="Video saved"
                 failed="The video could not be saved"
-                note={light.turn ? `MP4, one ${light.turn}-second loop` : `MP4, ${STILL} seconds, no motion`}
+                note={
+                  light.transparent
+                    ? `Transparent WebM, ${light.turn ? `${light.turn}s loop` : `${STILL}s still`}`
+                    : light.turn
+                      ? `MP4, one ${light.turn}-second loop`
+                      : `MP4, ${STILL} seconds, no motion`
+                }
               >
                 <span className="sr">Save</span> {light.turn ? 'Loop' : 'Video'}
               </DoKey>

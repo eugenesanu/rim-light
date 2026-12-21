@@ -2,7 +2,7 @@
 
 [rim-light.vercel.app](https://rim-light.vercel.app)
 
-Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, drag, resize and turn it in the frame, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS, as a 4K picture or as a 4K video.
+Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, drag, resize and turn it in the frame, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS, as a 4K picture or as a 4K video. With No fill it has no background, in the files and in the code.
 
 ## Run it
 
@@ -21,7 +21,7 @@ It opens on `http://localhost:3480`. `npm run build` writes a static site to `ou
 - `src/light/recipes.ts`: the prompt and the React usage line.
 - `src/light/looks.ts`: the ready-made lights, Surprise me, and the travel from one light to the next.
 - `src/light/share.ts`: the settings in a link. Their order is the link's format, so add new ones to the end.
-- `src/site/video.ts`: the light as an MP4, made in the browser with WebCodecs and packed by [Mediabunny](https://mediabunny.dev). It loads on the first press. `video-size.ts` picks the biggest size the browser can write, and the button hides where there is none.
+- `src/site/video.ts`: the light as an MP4, or as a WebM where it is transparent, made in the browser with WebCodecs and packed by [Mediabunny](https://mediabunny.dev). It loads on the first press. `video-size.ts` picks the biggest size the browser can write, and the button hides where there is none.
 - `src/bento/`: the bento grids at `/bento`. `boards.ts` holds every grid as data, so a new grid is a new entry there. `code.ts` writes the React file people copy.
 - `src/site/`: the page. `site.ts` holds the site's address and the author, the one place to change with the domain.
 - `src/site/llms.ts`: what AI tools read, served as `/llms.txt` and, with the component's code, `/llms-full.txt`. Its settings come from the code, so they cannot go stale.

@@ -112,6 +112,7 @@ export function shuffle(from: Light): Light {
     glow: hsl(lit, between(72, 92) / 100, between(50, 62) / 100),
     rim: hsl(lit, 1, 0.97),
     turn: from.turn,
+    transparent: from.transparent,
   };
 }
 
