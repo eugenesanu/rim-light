@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Copy, Dices, Download, Link2, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Copy, Dices, Download, Link2, Pause, Play, Undo2 } from 'lucide-react';
 
 import { cssCode } from '@/light/css';
 import { DEFAULT_LIGHT, SHAPES, type Light } from '@/light/rim-light';
@@ -11,7 +11,7 @@ import { pack, RANGES, unpack } from '@/light/share';
 import { shapePath } from '@/light/shapes';
 
 import { Code } from './code';
-import { DoKey, Fader, Switch, Well } from './controls';
+import { DoKey, Fader, LiveFader, Switch, Well } from './controls';
 import { Hero } from './hero';
 import { canDraw, Picture, saveImage } from './picture';
 import { Stage } from './stage';
@@ -100,6 +100,22 @@ const steps = (g: Light): { title: string; text: string; light: Light }[] => {
   ];
 };
 
+/** Whether the person's system asks for less motion. */
+const CALM = '(prefers-reduced-motion: reduce)';
+const useCalm = () =>
+  useSyncExternalStore(
+    (tell) => {
+      const calm = window.matchMedia(CALM);
+      calm.addEventListener('change', tell);
+      return () => calm.removeEventListener('change', tell);
+    },
+    () => window.matchMedia(CALM).matches,
+    () => false,
+  );
+
+/** An angle as the fader shows it. */
+const whole = (degrees: number) => ((Math.round(degrees) % 360) + 360) % 360;
+
 const same = (a: Light, b: Light) => pack({ ...a, turn: 0 }) === pack({ ...b, turn: 0 });
 
 export function Studio({ source }: { source: string }) {
@@ -111,6 +127,8 @@ export function Studio({ source }: { source: string }) {
   const [ready, setReady] = useState(false);
   const [drawable, setDrawable] = useState(true);
   const [filmable, setFilmable] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const calm = useCalm();
   const now = useRef(light);
   const actions = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: '', time: 0 });
@@ -146,6 +164,29 @@ export function Studio({ source }: { source: string }) {
     [change],
   );
   const surprise = () => leap(shuffle(now.current));
+
+  // A pause holds the light on the stage. Its speed stays set, so a saved video still moves.
+  const moves = light.turn > 0 && !calm;
+  const moving = moves && !paused;
+  const staged = useMemo(() => (moving ? light : { ...light, turn: 0 }), [light, moving]);
+
+  /** Where the soft side is on screen, which is not where it was set while it travels. */
+  const angle = useRef(light.soft);
+  const follow = useRef<(soft: number) => void>(null);
+  const onTurn = useCallback((soft: number) => {
+    angle.current = soft;
+    follow.current?.(whole(soft));
+  }, []);
+  /** The light as it is on screen this moment. */
+  const seen = () => (moving ? { ...light, soft: angle.current } : light);
+  /** Stops the light where it is, and sets it there: the dot, the link and the code then all agree. Not a step to undo. */
+  const hold = () => {
+    if (moving) {
+      now.current = { ...now.current, soft: whole(angle.current) };
+      setLight(now.current);
+    }
+    setPaused(true);
+  };
 
   // A shared link opens on its own light.
   useEffect(() => {
@@ -210,7 +251,14 @@ export function Studio({ source }: { source: string }) {
         <div className="left">
           <div className="stage" style={{ '--ratio': ratio } as CSSProperties}>
             {drawable ? (
-              <Stage light={light} jump={jump} ratio={ratio} ready={ready} onChange={change} />
+              <Stage light={staged} jump={jump} ratio={ratio} ready={ready} onChange={change} onTurn={onTurn}>
+                {moves && (
+                  <button type="button" className="key hold" onClick={paused ? () => setPaused(false) : hold}>
+                    {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+                    {paused ? 'Play' : 'Pause'}
+                  </button>
+                )}
+              </Stage>
             ) : (
               <p className="no-art">
                 This browser has WebGL switched off, so there is no picture. The code still works.
@@ -220,7 +268,11 @@ export function Studio({ source }: { source: string }) {
 
           <div className="strip">
             <Switch label="Picture size" options={FRAMES} value={frame} onChange={setFrame} />
-            <span className="hint">Drag the shape, its edges, or the dot on its soft side</span>
+            <span className="hint">
+              {moving
+                ? 'Pause to pick the exact frame you save'
+                : 'Move, resize or turn the shape, or drag the dot on its soft side'}
+            </span>
             <div className="strip-keys">
               <DoKey
                 tip="Copy link"
@@ -272,16 +324,24 @@ export function Studio({ source }: { source: string }) {
           />
 
           <div className="faders">
-            {FADERS.map(([key, label, unit]) => (
-              <Fader
-                key={key}
-                label={label}
-                unit={unit}
-                range={RANGES[key]}
-                value={light[key]}
-                onChange={(value) => change({ [key]: value }, key)}
-              />
-            ))}
+            {FADERS.map(([key, label, unit]) => {
+              const fader = { label, unit, range: RANGES[key], value: light[key] };
+              if (key !== 'soft')
+                return <Fader key={key} {...fader} onChange={(value) => change({ [key]: value }, key)} />;
+              // Moving it stops the light, or it would slip out of the hand.
+              return (
+                <LiveFader
+                  key={key}
+                  {...fader}
+                  ref={follow}
+                  live={moving}
+                  onChange={(value) => {
+                    setPaused(true);
+                    change({ soft: value }, key);
+                  }}
+                />
+              );
+            })}
           </div>
 
           <div className="wells">
@@ -295,7 +355,12 @@ export function Studio({ source }: { source: string }) {
               label="Motion"
               options={MOTION}
               value={light.turn}
-              onChange={(turn) => change({ turn }, `turn ${turn}`)}
+              onChange={(turn) => {
+                // Still stops the light where it is.
+                if (!turn) hold();
+                change({ turn }, `turn ${turn}`);
+                setPaused(false);
+              }}
             />
             {light.turn > 0 && (
               <p className="calm">
@@ -317,27 +382,28 @@ export function Studio({ source }: { source: string }) {
             {drawable && (
               <DoKey
                 icon={<Download aria-hidden />}
-                act={() => saveImage(light, ratio)}
+                act={() => saveImage(seen(), ratio)}
                 done="Image saved"
                 failed="The image could not be saved"
-                note="4K picture"
+                note={light.turn ? 'The frame you see, as a 4K picture' : '4K picture'}
               >
-                <span className="sr">Save</span> Image
+                <span className="sr">Save</span> {light.turn ? 'Frame' : 'Image'}
               </DoKey>
             )}
             {drawable && filmable && (
               <DoKey
                 icon={<Download aria-hidden />}
                 act={async (tell, signal) => {
+                  const film = seen();
                   tell(0);
                   const { saveVideo } = await import('./video');
-                  await saveVideo(light, ratio, tell, signal);
+                  await saveVideo(film, ratio, tell, signal);
                 }}
                 done="Video saved"
                 failed="The video could not be saved"
                 note={light.turn ? `MP4, one ${light.turn}-second loop` : `MP4, ${STILL} seconds, no motion`}
               >
-                <span className="sr">Save</span> Video
+                <span className="sr">Save</span> {light.turn ? 'Loop' : 'Video'}
               </DoKey>
             )}
           </div>

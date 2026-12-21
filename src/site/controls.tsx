@@ -1,6 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Check, TriangleAlert, X } from 'lucide-react';
 
 export function Fader({
@@ -36,6 +46,18 @@ export function Fader({
       />
     </label>
   );
+}
+
+/** A fader that can also move by itself. While it is `live` it shows what `ref` was last called with, and only it draws again. */
+export function LiveFader({
+  ref,
+  live,
+  value,
+  ...rest
+}: ComponentProps<typeof Fader> & { ref: Ref<(value: number) => void>; live: boolean }) {
+  const [now, setNow] = useState(value);
+  useImperativeHandle(ref, () => setNow, []);
+  return <Fader {...rest} value={live ? now : value} />;
 }
 
 export function Switch<T extends string | number>({

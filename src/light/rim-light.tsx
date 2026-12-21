@@ -272,20 +272,23 @@ export function RimLight({
   className,
   style,
   morph = 700,
+  onTurn,
   ...settings
 }: Partial<Light> & {
   className?: string;
   style?: CSSProperties;
   /** Milliseconds a new shape takes to grow out of the last one. */
   morph?: number;
+  /** Hears where the soft side is, in CSS degrees, each time the light is drawn. */
+  onTurn?: (soft: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const light = { ...DEFAULT_LIGHT, ...settings };
-  const latest = useRef({ light, morph });
+  const latest = useRef({ light, morph, onTurn });
   const redraw = useRef<() => void>(() => {});
 
   useEffect(() => {
-    latest.current = { light, morph };
+    latest.current = { light, morph, onTurn };
     redraw.current();
   });
 
@@ -303,7 +306,7 @@ export function RimLight({
 
     const paint = (now: number) => {
       frame = 0;
-      const { light: g, morph: time } = latest.current;
+      const { light: g, morph: time, onTurn: tell } = latest.current;
       if (g.shape !== shape) {
         from = shape;
         shape = g.shape;
@@ -320,7 +323,9 @@ export function RimLight({
       const ratio = Math.min(window.devicePixelRatio || 1, 2, most);
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
-      if (width && height) draw?.({ ...g, soft: g.soft + travelled }, width, height, from, settle(grown));
+      const soft = g.soft + travelled;
+      if (width && height) draw?.({ ...g, soft }, width, height, from, settle(grown));
+      tell?.(soft);
       if ((moving || grown < 1) && seen) frame = requestAnimationFrame(paint);
     };
     // Off screen it waits: coming back into view asks again.

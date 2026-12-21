@@ -2,7 +2,7 @@
 
 [rim-light.vercel.app](https://rim-light.vercel.app)
 
-Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, drag and resize it in the frame, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS, as a 4K picture or as a 4K video.
+Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, drag, resize and turn it in the frame, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS, as a 4K picture or as a 4K video.
 
 ## Run it
 

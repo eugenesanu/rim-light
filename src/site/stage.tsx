@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { RotateCw } from 'lucide-react';
 
 import { blend } from '@/light/looks';
 import { RimLight, settle, type Light } from '@/light/rim-light';
 import { RANGES } from '@/light/share';
-import { alongShape, bounds, pulled, softSpot, softToward, type Grip } from '@/light/shapes';
+import { alongShape, bounds, pulled, softSpot, softToward, tiltBy, turned, type Grip } from '@/light/shapes';
 
 /** How close to a line, in pixels, the shape jumps onto it. */
 const PULL = 9;
@@ -21,6 +22,9 @@ const GRIPS: Grip[] = [
   [1, 1],
   [-1, 1],
 ];
+const SIDES = GRIPS.slice(0, 4);
+/** How far the knob that turns the shape sits from its box, in pixels: clear of the dot when both are on one side. */
+const BESIDE = 36;
 /** The arrow that points the way a grip pulls, once the shape's tilt has turned it. */
 const arrow = ([x, y]: Grip, tilt: number) => {
   const eighth = Math.round(Math.atan2(y, x) / (Math.PI / 4) + tilt / 45);
@@ -29,7 +33,7 @@ const arrow = ([x, y]: Grip, tilt: number) => {
 
 type Spot = { at: number; guide: number };
 type Drag = {
-  kind: 'move' | 'aim' | 'size';
+  kind: 'move' | 'aim' | 'size' | 'turn';
   grip?: Grip;
   key: string;
   fromX: number;
@@ -61,8 +65,8 @@ const pull = (raw: number, list: Spot[], room: number) => {
 const within = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 /**
- * The picture, moved by hand: drag it to place the shape, its box to resize it, the dot to turn the soft side.
- * On the box, Shift keeps the proportions and Alt keeps the middle in place.
+ * The picture, moved by hand: drag it to place the shape, its box to resize it, the knob to turn it, the dot to turn the
+ * soft side. On the box, Shift keeps the proportions and Alt keeps the middle in place. On the knob, Shift goes in steps.
  * A jump (a ready-made light, a surprise, an undo) is travelled to; a fader is followed at once.
  */
 export function Stage({
@@ -71,12 +75,18 @@ export function Stage({
   ratio,
   ready,
   onChange,
+  onTurn,
+  children,
 }: {
   light: Light;
   jump: number;
   ratio: number;
   ready: boolean;
   onChange: (next: Partial<Light>, key: string) => void;
+  /** Hears where the soft side is, which only the picture knows while it travels. */
+  onTurn: (soft: number) => void;
+  /** Keys that lie on the picture. */
+  children?: ReactNode;
 }) {
   const [shown, setShown] = useState(light);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
@@ -86,6 +96,8 @@ export function Stage({
   const drag = useRef<Drag | null>(null);
   /** The grip in the hand. The pointer is caught by the picture, so its own :hover is gone by then. */
   const [gripped, setGripped] = useState<Grip>();
+  /** The side the knob was on when it was taken. It stays there until it is let go. */
+  const [turnedBy, setTurnedBy] = useState<Grip>();
 
   useEffect(() => {
     const show = (next: Light) => {
@@ -112,10 +124,11 @@ export function Stage({
   const press = (event: PointerEvent<HTMLDivElement>) => {
     // One finger moves the light. A second one would pull it to and fro between the two.
     if (event.button !== 0 || !event.isPrimary) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
     const target = event.target as HTMLElement;
+    if (target.closest('button')) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     const grip = GRIPS[Number(target.dataset.grip ?? -1)];
-    const kind = grip ? 'size' : target.closest('.handle') ? 'aim' : 'move';
+    const kind = grip ? 'size' : target.closest('.turn') ? 'turn' : target.closest('.handle') ? 'aim' : 'move';
     const edges = bounds(light);
     drag.current = {
       kind,
@@ -129,6 +142,7 @@ export function Stage({
     };
     setDragging(kind);
     setGripped(grip);
+    if (kind === 'turn') setTurnedBy(side);
   };
 
   const size = (
@@ -168,11 +182,15 @@ export function Stage({
     if (!held || !event.isPrimary) return;
     const box = event.currentTarget.getBoundingClientRect();
     const start = held.light;
-    if (held.kind === 'aim') {
-      const x = event.clientX - box.left - box.width * (0.5 + start.x / 100);
-      const y = event.clientY - box.top - box.height * (0.5 + start.y / 100);
-      if (Math.hypot(x, y) > 8) onChange({ soft: softToward(start, x, y) }, held.key);
-      return;
+    if (held.kind === 'aim' || held.kind === 'turn') {
+      const middleX = box.left + box.width * (0.5 + start.x / 100);
+      const middleY = box.top + box.height * (0.5 + start.y / 100);
+      const [x, y] = [event.clientX - middleX, event.clientY - middleY];
+      // So close to the middle, a hair's breadth is half a turn.
+      if (Math.hypot(x, y) <= 8) return;
+      if (held.kind === 'aim') return onChange({ soft: softToward(start, x, y) }, held.key);
+      const from = [held.fromX - middleX, held.fromY - middleY] as const;
+      return onChange({ tilt: tiltBy(start.tilt, from, [x, y], event.shiftKey) }, held.key);
     }
     const goX = event.clientX - held.fromX;
     const goY = event.clientY - held.fromY;
@@ -191,10 +209,23 @@ export function Stage({
     drag.current = null;
     setDragging(null);
     setGripped(undefined);
+    setTurnedBy(undefined);
     setGuides({ x: null, y: null });
   };
 
   const [dotX, dotY] = softSpot(shown);
+
+  /** Beside a side's middle, this much of the frame's short side away from the shape's box. In percent of the frame. */
+  const beside = ([sideX, sideY]: Grip, away: number) => {
+    const [x, y] = turned(sideX * (shown.width / 2 + away), sideY * (shown.height / 2 + away), shown.tilt);
+    return [50 + shown.x + x / wide, 50 + shown.y + y / high];
+  };
+  const hasRoom = (one: Grip) => beside(one, 80).every((v) => v > 0 && v < 100);
+  // The first side with room for the knob. With room on none, it stays inside the frame, further in than the dot may be.
+  const side = turnedBy ?? SIDES.find(hasRoom) ?? SIDES[0];
+  const edge = hasRoom(side) ? 0 : BESIDE;
+  const [knobX, knobY] = beside(side, 0);
+  const [outX, outY] = turned(side[0] * BESIDE, side[1] * BESIDE, shown.tilt);
 
   return (
     <div
@@ -207,7 +238,7 @@ export function Stage({
       onPointerUp={drop}
       onPointerCancel={drop}
     >
-      <RimLight {...shown} />
+      <RimLight {...shown} onTurn={onTurn} />
       {guides.x !== null && <span className="guide" data-axis="x" style={{ left: `${guides.x}%` }} />}
       {guides.y !== null && <span className="guide" data-axis="y" style={{ top: `${guides.y}%` }} />}
       <span
@@ -235,6 +266,15 @@ export function Stage({
           />
         ))}
       </span>
+      <span
+        className="turn"
+        style={{
+          left: `clamp(3% + ${edge}px, ${knobX}% + ${outX}px, 97% - ${edge}px)`,
+          top: `clamp(3% + ${edge}px, ${knobY}% + ${outY}px, 97% - ${edge}px)`,
+        }}
+      >
+        <RotateCw aria-hidden />
+      </span>
       {/* While the light travels round by itself there is no one place for the dot. */}
       {!shown.turn && (
         <span
@@ -245,6 +285,7 @@ export function Stage({
           }}
         />
       )}
+      {children}
     </div>
   );
 }

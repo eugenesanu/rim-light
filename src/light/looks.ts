@@ -125,13 +125,15 @@ const mixHex = (a: string, b: string, t: number) =>
     })
     .join('')}`;
 
+/** From one angle to another the short way round, in degrees. */
+const shortWay = (a: number, b: number) => ((b - a + 540) % 360) - 180;
+
 /** Part of the way from one light to another. The shape itself is left to the component, which grows one out of the other. */
 export function blend(a: Light, b: Light, t: number): Light {
   const mix = { ...b };
-  for (const key of ['width', 'height', 'x', 'y', 'tilt', 'line', 'blur', 'halo', 'tint', 'grain'] as const)
+  for (const key of ['width', 'height', 'x', 'y', 'line', 'blur', 'halo', 'tint', 'grain'] as const)
     mix[key] = a[key] + (b[key] - a[key]) * t;
   for (const key of ['top', 'bottom', 'glow', 'rim'] as const) mix[key] = mixHex(a[key], b[key], t);
-  // The soft side goes the short way round.
-  mix.soft = a.soft + (((b.soft - a.soft + 540) % 360) - 180) * t;
+  for (const key of ['tilt', 'soft'] as const) mix[key] = a[key] + shortWay(a[key], b[key]) * t;
   return mix;
 }

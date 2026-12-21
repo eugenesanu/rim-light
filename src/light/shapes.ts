@@ -97,7 +97,7 @@ function edgeAt({ shape, width, height }: Light, dx: number, dy: number): [numbe
   return [dx * low, dy * low];
 }
 
-const turned = (x: number, y: number, degrees: number): [number, number] => {
+export const turned = (x: number, y: number, degrees: number): [number, number] => {
   const a = (degrees * Math.PI) / 180;
   return [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
 };
@@ -114,6 +114,19 @@ export function softToward(g: Light, dx: number, dy: number): number {
   const [x, y] = turned(dx, dy, -g.tilt);
   const [vx, vy] = turned(x / g.width ** 2, y / g.height ** 2, g.tilt);
   return Math.round((Math.atan2(vx, -vy) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * The tilt once the hand has gone round the shape's middle from one point to another. It catches on the quarter turns;
+ * `even` keeps it to steps of 15 degrees.
+ */
+export function tiltBy(tilt: number, from: readonly [number, number], to: readonly [number, number], even: boolean) {
+  const way = ([x, y]: readonly [number, number]) => (Math.atan2(y, x) * 180) / Math.PI;
+  const raw = tilt + way(to) - way(from);
+  const quarter = Math.round(raw / 90) * 90;
+  const now = even ? Math.round(raw / 15) * 15 : Math.abs(raw - quarter) <= 3 ? quarter : Math.round(raw);
+  // Between -179 and 180, as on the fader.
+  return 180 - ((((180 - now) % 360) + 360) % 360);
 }
 
 /** A side (one of them is 0) or a corner of the shape's box: -1 is left or top, 1 is right or bottom. */

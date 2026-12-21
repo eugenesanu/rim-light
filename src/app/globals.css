@@ -533,12 +533,50 @@ h1 {
     height: 40px;
   }
 }
-.art[data-dragging]:not([data-dragging='size']) .box {
+/* The knob that turns the shape, beside its box. */
+.turn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px;
+  cursor: inherit;
+  transition: opacity 160ms ease;
+}
+.turn svg {
+  width: 22px;
+  height: 22px;
+  padding: 5px;
+  border-radius: 50%;
+  background: #f2f2f2;
+  box-shadow: var(--dot-rest);
+  color: #121212;
+  stroke-width: 2.75;
+  transition:
+    box-shadow 160ms ease,
+    transform 200ms var(--kit-quint);
+}
+.art[data-dragging='turn'] .turn svg {
+  box-shadow: var(--dot-held);
+  transform: scale(1.15);
+}
+.art[data-dragging]:not([data-dragging='turn']) .turn {
+  opacity: 0;
+}
+@media (pointer: coarse) {
+  .turn {
+    width: 40px;
+    height: 40px;
+    margin: -20px;
+  }
+}
+.art[data-dragging]:not([data-dragging='size'], [data-dragging='turn']) .box {
   opacity: 0;
 }
 /* With no pointer to leave the picture, the lines would never go away. The corners are enough to find. */
 @media (hover: none) {
-  .art:not([data-dragging='size']) .box {
+  .art:not([data-dragging='size'], [data-dragging='turn']) .box {
     box-shadow: none;
   }
 }
@@ -566,12 +604,15 @@ h1 {
   box-shadow: var(--dot-held);
   transform: scale(1.25);
 }
-.art:is([data-dragging='move'], [data-dragging='size']) .handle::before {
+.art:is([data-dragging='move'], [data-dragging='size'], [data-dragging='turn']) .handle::before {
   opacity: 0;
 }
 @media (hover: hover) {
-  .art:not(:hover, [data-dragging]) :is(.handle::before, .box) {
+  .art:not(:hover, [data-dragging]) :is(.handle::before, .box, .turn) {
     opacity: 0;
+  }
+  .turn:hover svg {
+    transform: scale(1.15);
   }
   .handle:hover::before,
   .art:not([data-dragging]) .grip[data-pulls='both']:hover::before {
@@ -580,6 +621,29 @@ h1 {
   .art:not([data-dragging]) .grip:hover::before {
     opacity: 1;
   }
+}
+/* Stops the light where it is. It lies on the picture and is never in a saved one. */
+.hold {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 86px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+.hold svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+/* As easy to hit as the taller keys. */
+.hold::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 /* Where the shape has jumped to: the middle, or a border. */
 .guide {
@@ -630,6 +694,8 @@ h1 {
 
 .card {
   display: grid;
+  /* A long word on a key may not push the panel's right side out. */
+  grid-template-columns: minmax(0, 1fr);
   /* The keys sit on the card's floor, level with the strip under the picture. */
   grid-template-rows: repeat(5, auto) 1fr;
   gap: 18px;
