@@ -346,10 +346,15 @@ export function RimLight({
 
     const size = new ResizeObserver(ask);
     size.observe(canvas);
-    const view = new IntersectionObserver(([entry]) => {
-      seen = entry.isIntersecting;
-      if (seen) ask();
-    });
+    // A strip of it at the screen's edge does not count, or a light just scrolled past would go on for nobody.
+    const strip = Math.min(24, canvas.clientHeight / 2);
+    const view = new IntersectionObserver(
+      ([entry]) => {
+        seen = entry.isIntersecting;
+        if (seen) ask();
+      },
+      { rootMargin: `${-strip}px 0px` },
+    );
     view.observe(canvas);
     const lost = (event: Event) => event.preventDefault();
     const back = () => {

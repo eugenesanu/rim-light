@@ -8,8 +8,15 @@ import { RimLight, type Shape } from '@/light/rim-light';
 /** Agent Parts' three accents. The halo drifts from one to the next while the soft side travels round. */
 const ACCENTS = ['#ff8a7e', '#f5b544', '#6ee7a0'];
 const HOLD = 9000;
-/** Shapes with room for the title inside. */
+/** Shapes with room for the title inside, and how long each stays. */
 const TURNS: Shape[] = ['ring', 'squircle', 'hexagon', 'blob', 'pill'];
+const STAY = 6000;
+
+/** Where the soft side starts, in CSS degrees, and the seconds it takes to go once round. */
+const SOFT = 180;
+const TURN = 36;
+/** The colour takes a step this often, in milliseconds. */
+const BEAT = 80;
 
 const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
 const accentAt = (time: number) => {
@@ -28,8 +35,9 @@ const accentAt = (time: number) => {
 };
 
 export function Hero({ onSurprise }: { onSurprise: () => void }) {
-  const [glow, setGlow] = useState(ACCENTS[0]);
-  const [turn, setTurn] = useState(0);
+  // The soft side is the clock. It waits off screen, in a hidden tab and where less motion is asked for, and so does the rest.
+  const [beat, setBeat] = useState(0);
+  const time = beat * BEAT;
   const [narrow, setNarrow] = useState(false);
 
   useEffect(() => {
@@ -40,40 +48,29 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
     return () => phone.removeEventListener('change', fit);
   }, []);
 
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const start = performance.now();
-    const colour = window.setInterval(() => {
-      if (!document.hidden) setGlow(accentAt(performance.now() - start));
-    }, 80);
-    const shape = window.setInterval(() => {
-      if (!document.hidden) setTurn((at) => at + 1);
-    }, 6000);
-    return () => {
-      window.clearInterval(colour);
-      window.clearInterval(shape);
-    };
-  }, []);
-
   return (
     <section className="hero">
       <div className="hero-art">
         <RimLight
-          shape={TURNS[turn % TURNS.length]}
+          shape={TURNS[Math.floor(time / STAY) % TURNS.length]}
           morph={1600}
           {...(narrow ? { width: 980, height: 1160, blur: 36 } : { width: 1240, height: 720, blur: 46 })}
           y={-1.4}
           tilt={0}
           line={9}
-          soft={180}
+          soft={SOFT}
           halo={80}
           tint={78}
           grain={7}
           top="#121212"
           bottom="#121212"
-          glow={glow}
+          glow={accentAt(time)}
           rim="#f2f2f2"
-          turn={36}
+          turn={TURN}
+          onTurn={(soft) => {
+            const now = Math.floor((((soft - SOFT) / 360) * TURN * 1000) / BEAT);
+            if (now !== beat) setBeat(now);
+          }}
         />
       </div>
       <div className="hero-words">
