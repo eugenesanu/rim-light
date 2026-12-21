@@ -5,6 +5,8 @@ import { Dices } from 'lucide-react';
 
 import { RimLight, type Shape } from '@/light/rim-light';
 
+import { Title } from './title';
+
 /** Agent Parts' three accents. The halo drifts from one to the next while the soft side travels round. */
 const ACCENTS = ['#ff8a7e', '#f5b544', '#6ee7a0'];
 const HOLD = 9000;
@@ -39,6 +41,8 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
   const [beat, setBeat] = useState(0);
   const time = beat * BEAT;
   const [narrow, setNarrow] = useState(false);
+  /** It has been drawn once, so there is something to fade in. */
+  const [lit, setLit] = useState(false);
 
   useEffect(() => {
     const phone = window.matchMedia('(max-width: 700px)');
@@ -50,7 +54,7 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
 
   return (
     <section className="hero">
-      <div className="hero-art">
+      <div className="hero-art" data-lit={lit}>
         <RimLight
           shape={TURNS[Math.floor(time / STAY) % TURNS.length]}
           morph={1600}
@@ -68,16 +72,14 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
           rim="#f2f2f2"
           turn={TURN}
           onTurn={(soft) => {
+            if (!lit) setLit(true);
             const now = Math.floor((((soft - SOFT) / 360) * TURN * 1000) / BEAT);
             if (now !== beat) setBeat(now);
           }}
         />
       </div>
       <div className="hero-words">
-        <h1>
-          Glowing shapes <br />
-          for dark pages
-        </h1>
+        <Title lines={['Glowing shapes', 'for dark pages']} />
         <p>Take one as a prompt for your&nbsp;AI, as code or as a picture.</p>
         <div className="hero-keys">
           <a className="key" data-main href="#make">

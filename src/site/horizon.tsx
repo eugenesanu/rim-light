@@ -8,6 +8,7 @@ import { RimLight } from '@/light/rim-light';
 export function Horizon() {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number; band: number } | null>(null);
+  const [lit, setLit] = useState(false);
 
   useEffect(() => {
     const watch = new ResizeObserver(([entry]) => {
@@ -22,7 +23,7 @@ export function Horizon() {
   const part = size ? size.band / Math.min(size.width, size.height) : 0;
 
   return (
-    <div className="about-art" ref={box}>
+    <div className="about-art" data-lit={lit} ref={box}>
       {size && (
         <RimLight
           width={5200 * part}
@@ -39,6 +40,7 @@ export function Horizon() {
           bottom="#121212"
           glow="#ff8a7e"
           rim="#f2f2f2"
+          onTurn={() => setLit(true)}
         />
       )}
     </div>

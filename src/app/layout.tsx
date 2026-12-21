@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import localFont from 'next/font/local';
 
+import { Entrance } from '@/site/entrance';
 import { shareMeta, SITE_BLURB, SITE_NAME, SITE_URL } from '@/site/site';
 
 import './kit.css';
@@ -41,7 +42,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${cedilla.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Entrance />
+      </body>
     </html>
   );
 }

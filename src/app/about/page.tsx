@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Bar } from '@/site/bar';
 import { Horizon } from '@/site/horizon';
 import { AUTHOR, shareMeta } from '@/site/site';
+import { Title } from '@/site/title';
 
 export const metadata = shareMeta(
   'About Rim Light',
@@ -16,7 +17,7 @@ export default function Page() {
       <Horizon />
       <Bar page="about" />
       <main>
-        <h1>{AUTHOR.name}</h1>
+        <Title lines={[AUTHOR.name]} />
         <p className="about-role">Product designer and design engineer</p>
         <div className="about-words">
           <p>

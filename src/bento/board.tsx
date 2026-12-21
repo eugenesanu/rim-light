@@ -145,6 +145,8 @@ export function Board({ board }: { board: BoardData }) {
         if (canvas.height !== height) canvas.height = height;
         copy(canvas, x, y);
       });
+      // The first time there is something to see, the tiles light up.
+      if (!root.dataset.lit) root.dataset.lit = 'true';
       mine.due = now + BEAT;
       if (moves && !calm.matches) ask();
     };
@@ -203,10 +205,13 @@ export function Board({ board }: { board: BoardData }) {
           // Nine windows onto one light are one link for the keyboard.
           tabIndex={board.whole && i ? -1 : undefined}
           aria-hidden={board.whole && i ? true : undefined}
-          style={{
-            gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`,
-            background: `linear-gradient(${light.top}, ${light.bottom})`,
-          }}
+          style={
+            {
+              gridArea: `${y + 1} / ${x + 1} / span ${h} / span ${w}`,
+              background: `linear-gradient(${light.top}, ${light.bottom})`,
+              '--late': x + y,
+            } as CSSProperties
+          }
         >
           <canvas aria-hidden />
           {words && <Say words={words} />}

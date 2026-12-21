@@ -9,6 +9,8 @@
   --faint: rgba(255, 255, 255, 0.5);
   --ring: 2px solid rgba(255, 255, 255, 0.5);
   --gutter: clamp(16px, 2.2vw, 28px);
+  /* How long a light takes to come on. */
+  --glow: 1400ms;
 }
 
 *,
@@ -312,7 +314,6 @@ canvas {
   inset: 0;
   /* The light thins out before the edge, so the hero has no bottom line. */
   mask-image: linear-gradient(#000 92%, transparent);
-  animation: fade 900ms ease backwards;
 }
 .hero-words {
   position: relative;
@@ -321,7 +322,6 @@ canvas {
   gap: 14px;
   padding: 0 var(--gutter);
   text-align: center;
-  animation: rise 460ms var(--kit-quint) backwards;
 }
 h1 {
   font-size: clamp(38px, 5vw, 64px);
@@ -409,7 +409,6 @@ h1 {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  animation: fade 900ms ease backwards;
 }
 
 /* The generator --------------------------------------------------------------- */
@@ -1194,6 +1193,104 @@ h2 {
   }
 }
 
+/* The entrance ----------------------------------------------------------------- */
+
+/* The first time a page is opened its parts come in one after another, --n steps after the first paint: words out of a
+   blur, panels from below. A page somebody goes back to is just there (site/entrance.tsx). */
+:root:not([data-come]) .bar {
+  animation: fade 900ms ease backwards;
+}
+:root:not([data-come='back'])
+  :is(.word, .hero-words > p, .hero-keys > *, .bento-head > p, .about-role, .about-words > *, .about-keys > *) {
+  /* Two animations, because a blur runs on the page's own thread and would hold the rise up while scripts start. */
+  animation: 1000ms var(--kit-quint) calc(var(--n) * 70ms) backwards;
+  animation-name: arrive, sharpen;
+}
+:root:not([data-come='back']) :is(.stage, .strip, .card, .bento-list > :nth-child(-n + 2)) {
+  animation: lift 1200ms var(--kit-quint) calc(var(--n) * 70ms) backwards;
+}
+.word {
+  display: inline-block;
+}
+.hero-words > p {
+  --n: 5;
+}
+.hero-keys > * {
+  --n: 6;
+}
+.hero-keys > :last-child {
+  --n: 7;
+}
+.stage,
+.strip {
+  --n: 7;
+}
+.card {
+  --n: 8.5;
+}
+/* Somebody who comes straight to the generator does not wait for the headline. */
+.studio:target :is(.stage, .strip, .card) {
+  --n: 0;
+}
+.bento-head > p,
+.about-role {
+  --n: 2;
+}
+.bento-list > * {
+  --n: 4;
+}
+.about-words > * {
+  --n: 3.5;
+}
+.about-words > :nth-child(2) {
+  --n: 4.5;
+}
+.about-words > :nth-child(3) {
+  --n: 5.5;
+}
+.about-keys > * {
+  --n: 7;
+}
+.about-keys > :last-child {
+  --n: 8;
+}
+
+/* A light comes on with its first drawing. The one along the bottom rises like a sun. */
+:is(.hero-art, .about-art) {
+  transition:
+    opacity var(--glow) ease,
+    transform 2200ms var(--kit-quint);
+}
+:is(.hero-art, .about-art)[data-lit='false'] {
+  opacity: 0;
+}
+.hero-art[data-lit='false'] {
+  transform: scale(0.95);
+}
+.about-art[data-lit='false'] {
+  transform: translateY(64px);
+}
+:root[data-come='back'] {
+  --glow: 400ms;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes sharpen {
+  from {
+    filter: blur(10px);
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;

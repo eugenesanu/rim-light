@@ -1,6 +1,7 @@
 import { BentoList } from '@/bento/list';
 import { Bar, Foot } from '@/site/bar';
 import { shareMeta } from '@/site/site';
+import { Title } from '@/site/title';
 
 import '@/bento/boards.css';
 
@@ -16,7 +17,7 @@ export default function Page() {
       <Bar page="bento" />
       <main className="bento">
         <div className="bento-head">
-          <h1>Bento grids</h1>
+          <Title lines={['Bento grids']} />
           <p>Eight shapes and their rims. Press a tile to change it in the generator, or copy a whole grid as React.</p>
         </div>
         <BentoList />
