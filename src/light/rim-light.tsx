@@ -1,0 +1,367 @@
+'use client';
+
+import { useEffect, useRef, type CSSProperties } from 'react';
+
+/**
+ * RimLight: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other.
+ * One file, no packages beyond React. It fills its parent, so give the parent a size.
+ *
+ * Lengths are for a frame whose short side is 1000, so a light looks the same at any size.
+ */
+export const SHAPES = ['ring', 'squircle', 'pill', 'triangle', 'diamond', 'hexagon', 'flower', 'blob'] as const;
+export type Shape = (typeof SHAPES)[number];
+
+export type Light = {
+  shape: Shape;
+  /** Measured along the middle of the line. */
+  width: number;
+  height: number;
+  /** How far below the middle of the frame the shape sits. Minus is above. */
+  y: number;
+  /** Degrees, clockwise. */
+  tilt: number;
+  /** Thickness of the line on its crisp side. */
+  line: number;
+  /** Blur at the softest point (a Gaussian's standard deviation, the number CSS blur() takes). */
+  blur: number;
+  /** Where the soft side is, in CSS degrees: 0 is up, 90 is right, 180 is down. */
+  soft: number;
+  /** Strength of the coloured light round the line, 0 to 100. */
+  halo: number;
+  /** How much of the halo's colour the soft side takes on, 0 to 100. */
+  tint: number;
+  /** Noise that hides banding in the dark fade, 0 to 12. */
+  grain: number;
+  /** The background fades from top to bottom. */
+  top: string;
+  bottom: string;
+  /** The halo's colour, and the line's. */
+  glow: string;
+  rim: string;
+  /** Seconds the soft side takes to travel once round the shape. 0 stands still. */
+  turn: number;
+};
+
+export const DEFAULT_LIGHT: Light = {
+  shape: 'ring',
+  width: 700,
+  height: 584,
+  y: 0,
+  tilt: 2,
+  line: 20,
+  blur: 49,
+  soft: 180,
+  halo: 70,
+  tint: 16,
+  grain: 2,
+  top: '#1a0508',
+  bottom: '#5a1534',
+  glow: '#d9418c',
+  rim: '#fff4f9',
+  turn: 0,
+};
+
+/** The shapes with straight edges: their corners in a box from -1 to 1, clockwise, and how round each corner is. */
+const POLYGONS: Partial<Record<Shape, { corners: [number, number][]; round: number }>> = {
+  triangle: {
+    corners: [
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+    ],
+    round: 0.1,
+  },
+  diamond: {
+    corners: [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ],
+    round: 0.11,
+  },
+  hexagon: {
+    corners: [
+      [-0.5, -1],
+      [0.5, -1],
+      [1, 0],
+      [0.5, 1],
+      [-0.5, 1],
+      [-1, 0],
+    ],
+    round: 0.16,
+  },
+};
+
+/** The middles of a polygon's round corners, and their radius. The shape is every point within that radius of the polygon they make. */
+export function polygonOf(shape: Shape, width: number, height: number) {
+  const polygon = POLYGONS[shape];
+  if (!polygon) return null;
+  const radius = polygon.round * Math.min(width, height);
+  return { radius, corners: polygon.corners.map(([x, y]) => [x * (width / 2 - radius), y * (height / 2 - radius)]) };
+}
+
+const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
+
+const FRAGMENT = `precision highp float;
+uniform vec2 res, size;
+uniform float shape, last, morph, y, tilt, line, blur, soft, halo, tint, grain;
+uniform vec3 top, bottom, glow, rim;
+// Two polygons at most, the shape's and the last one's: up to six corners each, how many, and how round.
+uniform vec2 corner[12], polygon[2];
+
+// Exact outside and along the edges. Inside, the edges blend, or every corner would show a crease.
+float straight(vec2 q, int which) {
+  float count = which == 0 ? polygon[0].x : polygon[1].x, near = 1e9, deep = 0.;
+  bool inside = true;
+  vec2 a = which == 0 ? corner[0] : corner[6], first = a;
+  for (int i = 1; i <= 6; i++) {
+    if (float(i) > count) break;
+    vec2 b = float(i) == count ? first : vec2(0.);
+    for (int k = 1; k < 12; k++) if (float(i) < count && k == i + which * 6) b = corner[k];
+    vec2 edge = b - a, p = q - a;
+    near = min(near, length(p - edge * clamp(dot(p, edge) / dot(edge, edge), 0., 1.)));
+    float depth = (edge.x * p.y - edge.y * p.x) / length(edge);
+    if (depth <= 0.) inside = false;
+    else deep += pow(.01 / max(depth, 1e-4), 4.);
+    a = b;
+  }
+  return (inside ? -.01 * pow(deep, -.25) : near) - (which == 0 ? polygon[0].y : polygon[1].y);
+}
+// The curved shapes: zero on the outline, below zero inside, above it outside.
+float curve(float kind, vec2 q) {
+  vec2 p = q / size;
+  if (kind < .5) return length(p) - 1.;
+  if (kind < 1.5) { vec2 s = p * p; return pow(dot(s, s), .25) - 1.; }
+  float a = atan(p.y, p.x);
+  if (kind < 6.5) return length(p) / (.93 + .07 * cos(5. * (a + 1.5707963))) - 1.;
+  return length(p) / (.92 + .05 * cos(2. * a - .6) + .06 * cos(3. * a + 1.1) + .02 * cos(5. * a + .4)) - 1.;
+}
+// Distance to a shape's outline, minus inside it. Shapes are numbered in the order of SHAPES.
+float outline(float kind, vec2 q, int which) {
+  if (kind > 1.5 && kind < 2.5) {
+    float m = min(size.x, size.y);
+    return length(max(abs(q) - size + m, 0.)) - m;
+  }
+  if (kind > 2.5 && kind < 5.5) return straight(q, which);
+  // No formula for these, so walk down the slope until the outline is reached.
+  vec2 at = q;
+  float start = curve(kind, q), f = start;
+  for (int i = 0; i < 3; i++) {
+    vec2 slope = vec2(curve(kind, at + vec2(.001, 0.)) - f, curve(kind, at + vec2(0., .001)) - f) / .001;
+    at -= f * slope / max(dot(slope, slope), 1e-4);
+    f = curve(kind, at);
+  }
+  return sign(start) * distance(q, at);
+}
+float erf(float x) {
+  float a = abs(x), q = 1. + a * (.278393 + a * (.230389 + a * (.000972 + a * .078108)));
+  q *= q;
+  return sign(x) * (1. - 1. / (q * q));
+}
+// How much of a line w thick is seen at distance d once a Gaussian blur of s has spread it.
+float stroke(float d, float w, float s) {
+  float k = 1. / (1.41421 * s);
+  return .5 * (erf((d + w * .5) * k) - erf((d - w * .5) * k));
+}
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * .1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+void main() {
+  float unit = min(res.x, res.y);
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
+  vec2 p = (px - res * .5) / unit - vec2(0., y);
+  float c = cos(tilt), s = sin(tilt);
+  vec2 q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
+
+  float d = outline(shape, q, 0);
+  if (morph < 1.) d = mix(outline(last, q, 1), d, morph);
+
+  // How soft it is here, by direction from the middle, so the blur follows the outline and never jumps at a corner.
+  // In the very middle every direction meets, so there it lets go.
+  vec2 way = q / size;
+  vec2 v = vec2(sin(soft), -cos(soft)), to = vec2(c * v.x + s * v.y, -s * v.x + c * v.y) * size;
+  float facing = dot(way, to) / max(length(way) * length(to), 1e-4) * smoothstep(0., .45, length(way));
+  float t = pow(smoothstep(-.1, 1., facing), 1.3);
+
+  // The line thickens with its blur, or the soft side would go dim.
+  float spread = mix(.0035, max(blur, .0035), t);
+  float wide = mix(line, max(line, blur * 2.4), t);
+
+  vec3 col = mix(top, bottom, px.y / res.y);
+  col = mix(col, glow, halo * stroke(d, line * 2.2 + wide * .6, .017 + spread * 1.25));
+  col = mix(col, mix(rim, glow, t * tint), stroke(d, wide, spread));
+  col += (hash(floor(px / max(1., unit / 1000.))) - .5) * grain + (hash(px + 7.) - .5) / 255.;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/** Draws on a canvas you own. Returns null where WebGL is off. `from` and `morph` (0 to 1) draw a shape turning into another. */
+export function createLight(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+  if (!gl) return null;
+
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, FRAGMENT],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, 'a');
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+
+  const names =
+    'res size shape last morph y tilt line blur soft halo tint grain top bottom glow rim corner polygon'.split(' ');
+  const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
+
+  return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1) => {
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    gl.viewport(0, 0, width, height);
+    gl.uniform2f(at.res, width, height);
+    gl.uniform2f(at.size, g.width / 2000, g.height / 2000);
+    gl.uniform1f(at.shape, SHAPES.indexOf(g.shape));
+    gl.uniform1f(at.last, SHAPES.indexOf(from));
+    gl.uniform1f(at.morph, morph);
+    const corners = new Float32Array(24);
+    const polygons = new Float32Array(4);
+    [g.shape, from].forEach((shape, which) => {
+      const polygon = polygonOf(shape, g.width / 1000, g.height / 1000);
+      if (!polygon) return;
+      corners.set(polygon.corners.flat(), which * 12);
+      polygons.set([polygon.corners.length, polygon.radius], which * 2);
+    });
+    gl.uniform2fv(at.corner, corners);
+    gl.uniform2fv(at.polygon, polygons);
+    gl.uniform1f(at.y, g.y / 1000);
+    gl.uniform1f(at.tilt, (g.tilt * Math.PI) / 180);
+    gl.uniform1f(at.soft, (g.soft * Math.PI) / 180);
+    gl.uniform1f(at.line, g.line / 1000);
+    gl.uniform1f(at.blur, g.blur / 1000);
+    gl.uniform1f(at.halo, g.halo / 100);
+    gl.uniform1f(at.tint, g.tint / 100);
+    gl.uniform1f(at.grain, g.grain / 100);
+    for (const key of ['top', 'bottom', 'glow', 'rim'] as const) gl.uniform3fv(at[key], rgb(g[key]));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+/** Fast off the mark, a long soft landing. */
+export const settle = (t: number) => 1 - (1 - t) ** 4;
+
+export function RimLight({
+  className,
+  style,
+  morph = 700,
+  ...settings
+}: Partial<Light> & {
+  className?: string;
+  style?: CSSProperties;
+  /** Milliseconds a new shape takes to grow out of the last one. */
+  morph?: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const light = { ...DEFAULT_LIGHT, ...settings };
+  const latest = useRef({ light, morph });
+  const redraw = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    latest.current = { light, morph };
+    redraw.current();
+  });
+
+  useEffect(() => {
+    const canvas = ref.current!;
+    let draw = createLight(canvas);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let last = 0;
+    let travelled = 0;
+    let seen = true;
+    let shape = latest.current.light.shape;
+    let from = shape;
+    let began = -Infinity;
+
+    const paint = (now: number) => {
+      frame = 0;
+      const { light: g, morph: time } = latest.current;
+      if (g.shape !== shape) {
+        from = shape;
+        shape = g.shape;
+        began = now;
+      }
+      const grown = calm.matches || time <= 0 ? 1 : Math.min(1, (now - began) / time);
+      const moving = g.turn > 0 && !calm.matches;
+      // A long gap (a hidden tab, a pause) is not made up for.
+      if (moving && last) travelled += (Math.min(now - last, 100) / 1000 / g.turn) * 360;
+      if (!moving) travelled = 0;
+      last = moving ? now : 0;
+      // Four million pixels at most, so a weak graphics chip keeps up on a big screen.
+      const most = Math.sqrt(4e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight));
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, most);
+      const width = Math.round(canvas.clientWidth * ratio);
+      const height = Math.round(canvas.clientHeight * ratio);
+      if (width && height) draw?.({ ...g, soft: g.soft + travelled }, width, height, from, settle(grown));
+      if ((moving || grown < 1) && seen) frame = requestAnimationFrame(paint);
+    };
+    const ask = () => {
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+    redraw.current = ask;
+
+    const size = new ResizeObserver(ask);
+    size.observe(canvas);
+    const view = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      if (seen) ask();
+    });
+    view.observe(canvas);
+    const lost = (event: Event) => event.preventDefault();
+    const back = () => {
+      draw = createLight(canvas);
+      ask();
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', back);
+    calm.addEventListener('change', ask);
+    ask();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      redraw.current = () => {};
+      size.disconnect();
+      view.disconnect();
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', back);
+      calm.removeEventListener('change', ask);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={ref}
+      aria-hidden
+      className={className}
+      style={{
+        display: 'block',
+        width: '100%',
+        height: '100%',
+        background: `linear-gradient(${light.top}, ${light.bottom})`,
+        ...style,
+      }}
+    />
+  );
+}

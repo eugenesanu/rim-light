@@ -1,0 +1,35 @@
+# Rim Light
+
+Glowing shapes for dark pages: a dark shape with light along its edge, crisp on one side and melting into a soft blur on the other. Pick one of eight shapes or let Surprise me roll one, tune it, then take it as a prompt for a coding agent, as a React component, as plain CSS or as a picture.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+It opens on `http://localhost:3480`. `npm run build` writes a static site to `out/`.
+
+## Where things live
+
+- `src/light/rim-light.tsx`: the React component, one file with no packages beyond React. The site draws with it and hands out this very file.
+- `src/light/shapes.ts`: the same outlines as SVG paths.
+- `src/light/css.ts`: the same light as plain CSS. One `blur()` cannot vary across a shape, so it stacks the outline at five softnesses and masks each to its stretch.
+- `src/light/recipes.ts`: the prompt and the React usage line.
+- `src/light/looks.ts`: the ready-made lights, Surprise me, and the travel from one light to the next.
+- `src/light/share.ts`: the settings in a link. Their order is the link's format, so add new ones to the end.
+- `src/site/`: the page.
+
+The shader and the CSS draw the same picture from the same numbers. Change a curve in one and change it in the other.
+
+To add a shape, add its name to the end of `SHAPES`, then its outline in the shader and in `shapes.ts`, its proportions in `looks.ts` and its wording in `recipes.ts`. The last two are typed maps, so typecheck catches a missing one.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm run build
+```
