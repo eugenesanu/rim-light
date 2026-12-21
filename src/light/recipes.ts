@@ -5,6 +5,17 @@ const SIDES = ['top', 'top right', 'right', 'bottom right', 'bottom', 'bottom le
 const sideOf = (soft: number) => SIDES[Math.round(soft / 45) % 8];
 const across = (v: number) => `${+(v / 10).toFixed(1)}%`;
 
+/** Where the shape's middle is, and what that does to it when that is on a border or past it. */
+const placed = (g: Light) => {
+  if (!g.x && !g.y) return 'in the middle of the frame';
+  const side = [
+    Math.abs(g.y) >= 50 ? (g.y < 0 ? 'top' : 'bottom') : '',
+    Math.abs(g.x) >= 50 ? (g.x < 0 ? 'left' : 'right') : '',
+  ].filter(Boolean);
+  const cut = side.length ? `, on the ${side.join(' and ')} border, so the frame cuts it off there` : '';
+  return `its middle ${+(50 + g.x).toFixed(1)}% across and ${+(50 + g.y).toFixed(1)}% down the frame${cut}`;
+};
+
 const SAID: Record<Shape, string> = {
   ring: 'an ellipse',
   squircle: 'a squircle (a superellipse with power 4)',
@@ -27,8 +38,8 @@ Build it in the stack this project already uses, as one reusable component that 
 Layers, from back to front:
 1. Background: a straight vertical fade from ${g.top} at the top to ${g.bottom} at the bottom.
 2. Halo: a copy of the outline in ${g.glow} at ${g.halo}% opacity, behind it, thicker and more blurred than the line at every point. It makes the white line look lit rather than grey.
-3. Line: the shape's outline with no fill, in the middle of the frame${g.y ? ` and ${across(Math.abs(g.y))} ${g.y > 0 ? 'down' : 'up'}` : ''}, about ${across(g.width)} wide and ${across(g.height)} high${g.tilt ? `, turned ${Math.abs(g.tilt)}° ${g.tilt > 0 ? 'clockwise' : 'anticlockwise'}` : ''}, in ${g.rim}${g.tint ? `, taking on ${g.tint}% of ${g.glow} by its softest point` : ''}. The path is in the reference below.
-4. Grain: ${g.grain ? `about ${g.grain}% monochrome noise over everything, so the dark fade shows no bands` : 'none'}.
+3. Line: the shape's outline with no fill, ${placed(g)}, about ${across(g.width)} wide and ${across(g.height)} high${g.tilt ? `, turned ${Math.abs(g.tilt)}° ${g.tilt > 0 ? 'clockwise' : 'anticlockwise'}` : ''}, in ${g.rim}${g.tint ? `, taking on ${g.tint}% of ${g.glow} by its softest point` : ''}. The path is in the reference below.
+4. Grain: ${g.grain ? `fine monochrome film grain at about ${g.grain}%, most visible on the light and faint in the dark. It also hides the bands dark fades get` : 'none'}.
 
 The part that makes it work, uneven blur:
 - At the ${crisp} the line is ${across(g.line)} thick and nearly sharp (blur 0.35%).

@@ -444,10 +444,67 @@ h1 {
   width: min(100cqw - var(--room) * 2, (100cqh - var(--room) * 2) * var(--ratio));
   overflow: hidden;
   border-radius: 12px;
+  position: relative;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   opacity: 0;
   transition: opacity 460ms ease;
+}
+.art[data-dragging] {
+  cursor: grabbing;
+}
+/* The soft side's handle. Shown while the picture is under the pointer, and always where there is no pointer. */
+.handle {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  cursor: inherit;
+}
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border-radius: 50%;
+  background: #f2f2f2;
+  box-shadow:
+    0 0 0 3px rgba(18, 18, 18, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--kit-quint);
+}
+.art[data-dragging='aim'] .handle::before {
+  transform: scale(1.25);
+}
+.art[data-dragging='move'] .handle::before {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .art:not(:hover, [data-dragging]) .handle::before {
+    opacity: 0;
+  }
+  .handle:hover::before {
+    transform: scale(1.25);
+  }
+}
+/* Where the shape has jumped to: the middle, or a border. */
+.guide {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+.guide[data-axis='x'] {
+  inset-block: 0;
+  width: 2px;
+  transform: translateX(-50%);
+}
+.guide[data-axis='y'] {
+  inset-inline: 0;
+  height: 2px;
+  transform: translateY(-50%);
 }
 .art[data-ready='true'] {
   opacity: 1;
@@ -539,6 +596,9 @@ h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 20px;
+}
+.fader:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .fader {
   display: grid;

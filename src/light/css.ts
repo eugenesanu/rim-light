@@ -13,8 +13,9 @@ const softness = (s: number) => {
 /** Lengths are kept in cqmin: a share of the frame's short side, so the light scales with its box. */
 const share = (v: number) => `${+(v / 10).toFixed(2)}cqmin`;
 
-/** Where the middle of the shape is, down the frame. */
-const middle = (g: Light) => (g.y ? `calc(50% ${g.y < 0 ? '-' : '+'} ${share(Math.abs(g.y))})` : '50%');
+/** Where the middle of the shape is, across and down the frame. */
+const across = (g: Light) => `${+(50 + g.x).toFixed(1)}%`;
+const down = (g: Light) => `${+(50 + g.y).toFixed(1)}%`;
 
 export type Layer = { line: number; blur: number; halo: number; haloBlur: number; tint: number; mask: string };
 
@@ -56,12 +57,12 @@ export function layers(g: Light): Layer[] {
       halo: g.line * 2.2 + line * 0.6,
       haloBlur: 17 + blur * 1.25,
       tint: t * g.tint,
-      mask: `conic-gradient(from ${from.toFixed(1)}deg at 50% ${middle(g)}, ${[...half(-1), ...half(1).reverse()].join(', ')})`,
+      mask: `conic-gradient(from ${from.toFixed(1)}deg at ${across(g)} ${down(g)}, ${[...half(-1), ...half(1).reverse()].join(', ')})`,
     };
   });
 }
 
-const NOISE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")`;
+const NOISE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='${'2 0 0 0 -.5 '.repeat(3)}0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E")`;
 
 export function cssCode(g: Light): string {
   const list = layers(g);
@@ -100,8 +101,8 @@ ${list.map(() => `    ${layer}`).join('\n')}
 .rim-light i { position: absolute; inset: 0; mix-blend-mode: plus-lighter; }
 .rim-light i svg {
   position: absolute;
-  top: ${middle(g)};
-  left: 50%;
+  top: ${down(g)};
+  left: ${across(g)};
   width: 100cqmin;
   height: 100cqmin;
   overflow: visible;
@@ -123,7 +124,7 @@ ${rows}${
     g.grain
       ? `
 
-/* Grain, so the dark fade shows no bands. */
+/* Film grain. It also hides the bands dark fades get. */
 .rim-light::after {
   content: "";
   position: absolute;

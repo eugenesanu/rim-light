@@ -16,7 +16,8 @@ export type Light = {
   /** Measured along the middle of the line. */
   width: number;
   height: number;
-  /** How far below the middle of the frame the shape sits. Minus is above. */
+  /** Where the shape's middle sits, in percent of the frame from the frame's middle: 50 is on the right or bottom border, -50 on the left or top. */
+  x: number;
   y: number;
   /** Degrees, clockwise. */
   tilt: number;
@@ -30,7 +31,7 @@ export type Light = {
   halo: number;
   /** How much of the halo's colour the soft side takes on, 0 to 100. */
   tint: number;
-  /** Noise that hides banding in the dark fade, 0 to 12. */
+  /** Film grain, strongest on the light, 0 to 12. A little of it hides the bands dark fades get. */
   grain: number;
   /** The background fades from top to bottom. */
   top: string;
@@ -46,6 +47,7 @@ export const DEFAULT_LIGHT: Light = {
   shape: 'ring',
   width: 700,
   height: 584,
+  x: 0,
   y: 0,
   tilt: 2,
   line: 20,
@@ -53,7 +55,7 @@ export const DEFAULT_LIGHT: Light = {
   soft: 180,
   halo: 70,
   tint: 16,
-  grain: 2,
+  grain: 7,
   top: '#1a0508',
   bottom: '#5a1534',
   glow: '#d9418c',
@@ -104,8 +106,8 @@ export function polygonOf(shape: Shape, width: number, height: number) {
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
 
 const FRAGMENT = `precision highp float;
-uniform vec2 res, size;
-uniform float shape, last, morph, y, tilt, line, blur, soft, halo, tint, grain;
+uniform vec2 res, size, place;
+uniform float shape, last, morph, tilt, line, blur, soft, halo, tint, grain;
 uniform vec3 top, bottom, glow, rim;
 // Two polygons at most, the shape's and the last one's: up to six corners each, how many, and how round.
 uniform vec2 corner[12], polygon[2];
@@ -172,7 +174,7 @@ float hash(vec2 p) {
 void main() {
   float unit = min(res.x, res.y);
   vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
-  vec2 p = (px - res * .5) / unit - vec2(0., y);
+  vec2 p = (px - res * (.5 + place)) / unit;
   float c = cos(tilt), s = sin(tilt);
   vec2 q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
 
@@ -193,7 +195,11 @@ void main() {
   vec3 col = mix(top, bottom, px.y / res.y);
   col = mix(col, glow, halo * stroke(d, line * 2.2 + wide * .6, .017 + spread * 1.25));
   col = mix(col, mix(rim, glow, t * tint), stroke(d, wide, spread));
-  col += (hash(floor(px / max(1., unit / 1000.))) - .5) * grain + (hash(px + 7.) - .5) / 255.;
+  // Grain shows most on the light and least in the dark. The last bit is too fine to see and hides bands.
+  float light = dot(col, vec3(.3, .59, .11));
+  vec2 cell = floor(px / max(1., floor(unit / 800. + .5)));
+  float speck = hash(cell) + hash(cell + 57.) - 1.;
+  col += speck * grain * (.3 + 3.2 * light * (1. - light)) + (hash(px + 7.) - .5) / 255.;
   gl_FragColor = vec4(col, 1.);
 }`;
 
@@ -224,7 +230,7 @@ export function createLight(canvas: HTMLCanvasElement) {
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
   const names =
-    'res size shape last morph y tilt line blur soft halo tint grain top bottom glow rim corner polygon'.split(' ');
+    'res size place shape last morph tilt line blur soft halo tint grain top bottom glow rim corner polygon'.split(' ');
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
 
   return (g: Light, width: number, height: number, from: Shape = g.shape, morph = 1) => {
@@ -246,7 +252,7 @@ export function createLight(canvas: HTMLCanvasElement) {
     });
     gl.uniform2fv(at.corner, corners);
     gl.uniform2fv(at.polygon, polygons);
-    gl.uniform1f(at.y, g.y / 1000);
+    gl.uniform2f(at.place, g.x / 100, g.y / 100);
     gl.uniform1f(at.tilt, (g.tilt * Math.PI) / 180);
     gl.uniform1f(at.soft, (g.soft * Math.PI) / 180);
     gl.uniform1f(at.line, g.line / 1000);

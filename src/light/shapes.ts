@@ -1,10 +1,11 @@
-import { polygonOf, type Shape } from './rim-light';
+import { polygonOf, type Light, type Shape } from './rim-light';
 
 /** The same outlines as the shader's outline(), as SVG paths. */
 const QUARTER = Math.PI / 2;
 
 /** How far the outline is from the middle at each angle, for a shape two units wide and high. */
 const REACH: Partial<Record<Shape, (a: number) => number>> = {
+  ring: () => 1,
   squircle: (a) => (Math.cos(a) ** 4 + Math.sin(a) ** 4) ** -0.25,
   flower: (a) => 0.93 + 0.07 * Math.cos(5 * (a + QUARTER)),
   blob: (a) => 0.92 + 0.05 * Math.cos(2 * a - 0.6) + 0.06 * Math.cos(3 * a + 1.1) + 0.02 * Math.cos(5 * a + 0.4),
@@ -57,4 +58,76 @@ export function shapePath(shape: Shape, width: number, height: number): string {
     path += `${i > 1 ? 'S' : ''}${short(p.x - p.dx, p.y - p.dy, p.x, p.y)}`;
   }
   return `${path}Z`;
+}
+
+/** The point of the outline that lies this way from the shape's middle, before its tilt. */
+function edgeAt({ shape, width, height }: Light, dx: number, dy: number): [number, number] {
+  const w = width / 2;
+  const h = height / 2;
+  const reach = REACH[shape];
+  if (reach) {
+    const [px, py] = [dx / w, dy / h];
+    const k = reach(Math.atan2(py, px)) / Math.hypot(px, py);
+    return [dx * k, dy * k];
+  }
+  // A pill is every point within its radius of a line, the way a polygon is of its corners.
+  const r = Math.min(w, h);
+  const { corners, radius } = polygonOf(shape, width, height) ?? {
+    corners: [[r - w, r - h], [w - r, h - r]], // prettier-ignore
+    radius: r,
+  };
+  const inside = (x: number, y: number) => {
+    let within = corners.length > 2;
+    let near = Infinity;
+    corners.forEach(([ax, ay], i) => {
+      const [bx, by] = corners[(i + 1) % corners.length];
+      const [ex, ey, qx, qy] = [bx - ax, by - ay, x - ax, y - ay];
+      const t = Math.min(1, Math.max(0, (qx * ex + qy * ey) / (ex * ex + ey * ey || 1)));
+      near = Math.min(near, Math.hypot(qx - ex * t, qy - ey * t));
+      if (ex * qy - ey * qx < 0) within = false;
+    });
+    return within || near <= radius;
+  };
+  let [low, high] = [0, (width + height) / Math.hypot(dx, dy)];
+  for (let i = 0; i < 16; i++) {
+    const k = (low + high) / 2;
+    if (inside(dx * k, dy * k)) low = k;
+    else high = k;
+  }
+  return [dx * low, dy * low];
+}
+
+const turned = (x: number, y: number, degrees: number): [number, number] => {
+  const a = (degrees * Math.PI) / 180;
+  return [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
+};
+
+/** The softest point of the outline, from the shape's middle. */
+export function softSpot(g: Light): [number, number] {
+  const a = (g.soft * Math.PI) / 180;
+  const [x, y] = turned(Math.sin(a), -Math.cos(a), -g.tilt);
+  return turned(...edgeAt(g, x * g.width ** 2, y * g.height ** 2), g.tilt);
+}
+
+/** The other way round: the `soft` that puts the softest point this way from the middle. */
+export function softToward(g: Light, dx: number, dy: number): number {
+  const [x, y] = turned(dx, dy, -g.tilt);
+  const [vx, vy] = turned(x / g.width ** 2, y / g.height ** 2, g.tilt);
+  return Math.round((Math.atan2(vx, -vy) * 180) / Math.PI + 360) % 360;
+}
+
+/** How far the shape and its line reach from its middle, each way. */
+export function bounds(g: Light) {
+  const points = Array.from({ length: 90 }, (_, i) => {
+    const a = (i * Math.PI) / 45;
+    return turned(...edgeAt(g, Math.cos(a), Math.sin(a)), g.tilt);
+  });
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const line = g.line / 2;
+  return {
+    left: Math.min(...xs) - line,
+    right: Math.max(...xs) + line,
+    top: Math.min(...ys) - line,
+    bottom: Math.max(...ys) + line,
+  };
 }

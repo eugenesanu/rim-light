@@ -46,14 +46,14 @@ export default function Page() {
         <RimLight
           width={5200}
           height={3000}
-          y={1600}
+          y={160}
           tilt={0}
           line={7}
           blur={60}
           soft={315}
           halo={85}
           tint={78}
-          grain={0}
+          grain={7}
           top="#121212"
           bottom="#121212"
           glow="#ff8a7e"

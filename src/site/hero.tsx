@@ -62,13 +62,13 @@ export function Hero({ onSurprise }: { onSurprise: () => void }) {
           shape={TURNS[turn % TURNS.length]}
           morph={1600}
           {...(narrow ? { width: 980, height: 1160, blur: 36 } : { width: 1240, height: 720, blur: 46 })}
-          y={-14}
+          y={-1.4}
           tilt={0}
           line={9}
           soft={180}
           halo={80}
           tint={78}
-          grain={0}
+          grain={7}
           top="#121212"
           bottom="#121212"
           glow={glow}

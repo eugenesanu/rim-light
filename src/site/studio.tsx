@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Copy, Dices, Download, Link2, Undo2 } from 'lucide-react';
 
 import { cssCode } from '@/light/css';
-import { createLight, DEFAULT_LIGHT, RimLight, settle, SHAPES, type Light } from '@/light/rim-light';
-import { blend, LOOKS, reshape, shuffle } from '@/light/looks';
+import { createLight, DEFAULT_LIGHT, SHAPES, type Light } from '@/light/rim-light';
+import { LOOKS, reshape, shuffle } from '@/light/looks';
 import { promptText, reactUse } from '@/light/recipes';
 import { pack, RANGES, unpack } from '@/light/share';
 import { shapePath } from '@/light/shapes';
@@ -14,6 +14,7 @@ import { Code } from './code';
 import { DoKey, Fader, Switch, Well } from './controls';
 import { Hero } from './hero';
 import { Picture, saveImage } from './picture';
+import { Stage } from './stage';
 
 const icon = (shape: (typeof SHAPES)[number]) => (
   <svg viewBox="-12 -12 24 24" aria-hidden>
@@ -29,11 +30,12 @@ const OUTLINES = SHAPES.map((shape) => ({
 const FADERS = [
   ['width', 'Width', ''],
   ['height', 'Height', ''],
-  ['y', 'Position', ''],
+  ['x', 'X', '%'],
+  ['y', 'Y', '%'],
   ['tilt', 'Tilt', '°'],
+  ['soft', 'Soft side', '°'],
   ['line', 'Line', ''],
   ['blur', 'Blur', ''],
-  ['soft', 'Soft side', '°'],
   ['tint', 'Tint', '%'],
   ['halo', 'Halo', '%'],
   ['grain', 'Grain', '%'],
@@ -91,40 +93,13 @@ const steps = (g: Light): { title: string; text: string; light: Light }[] => {
     },
     {
       title: 'Grain',
-      text: 'Noise that hides the bands dark fades get on screens. Turned up here so it shows.',
-      light: { ...still, grain: 12 },
+      text: 'Film grain on the light. It also hides the bands dark fades get on screens.',
+      light: { ...still, grain: Math.max(still.grain, 9) },
     },
   ];
 };
 
 const same = (a: Light, b: Light) => pack({ ...a, turn: 0 }) === pack({ ...b, turn: 0 });
-
-/** The stage's picture. A jump (a ready-made light, a surprise, an undo) is travelled to; a fader is followed at once. */
-function Stage({ light, jump }: { light: Light; jump: number }) {
-  const [shown, setShown] = useState(light);
-  const at = useRef(light);
-  const lastJump = useRef(jump);
-
-  useEffect(() => {
-    const show = (next: Light) => {
-      at.current = next;
-      setShown(next);
-    };
-    const jumped = jump !== lastJump.current;
-    lastJump.current = jump;
-    if (!jumped || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return show(light);
-    const from = at.current;
-    const began = performance.now();
-    let frame = requestAnimationFrame(function run(now) {
-      const t = Math.max(0, (now - began) / 700);
-      show(t < 1 ? blend(from, light, settle(t)) : light);
-      if (t < 1) frame = requestAnimationFrame(run);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [light, jump]);
-
-  return <RimLight {...shown} />;
-}
 
 export function Studio({ source }: { source: string }) {
   const [light, setLight] = useState(DEFAULT_LIGHT);
@@ -137,10 +112,10 @@ export function Studio({ source }: { source: string }) {
   const now = useRef(light);
   const lastEdit = useRef({ key: '', time: 0 });
 
-  /** `key` names what is being changed: one long drag is one step back. */
+  /** `key` names what is being changed: one long drag is one step back, however long the hand rests on the way. */
   const change = useCallback((next: Partial<Light>, key: string) => {
     const time = Date.now();
-    const going = key === lastEdit.current.key && time - lastEdit.current.time < 800;
+    const going = key === lastEdit.current.key && (key.startsWith('drag') || time - lastEdit.current.time < 800);
     lastEdit.current = { key, time };
     const before = now.current;
     now.current = { ...before, ...next };
@@ -200,15 +175,6 @@ export function Studio({ source }: { source: string }) {
     return () => window.removeEventListener('keydown', press);
   }, [undo]);
 
-  const aim = (event: PointerEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - box.left - box.width / 2;
-    const y = event.clientY - box.top - box.height / 2 - (now.current.y / 1000) * Math.min(box.width, box.height);
-    if (Math.hypot(x, y) < 12) return;
-    change({ soft: Math.round((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360 }, 'aim');
-  };
-
   const ratio = ratioOf(frame);
   const prompt = useMemo(() => promptText(light), [light]);
   const css = useMemo(() => cssCode(light), [light]);
@@ -227,14 +193,7 @@ export function Studio({ source }: { source: string }) {
         <div className="left">
           <div className="stage" style={{ '--ratio': ratio } as CSSProperties}>
             {drawable ? (
-              <div
-                className="art"
-                data-ready={ready}
-                onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-                onPointerMove={aim}
-              >
-                <Stage light={light} jump={jump} />
-              </div>
+              <Stage light={light} jump={jump} ratio={ratio} ready={ready} onChange={change} />
             ) : (
               <p className="no-art">
                 This browser has WebGL switched off, so there is no picture. The code still works.
@@ -244,7 +203,7 @@ export function Studio({ source }: { source: string }) {
 
           <div className="strip">
             <Switch label="Picture size" options={FRAMES} value={frame} onChange={setFrame} />
-            <span className="hint">Drag the picture to move the soft side</span>
+            <span className="hint">Drag the shape to move it, the dot to turn its soft side</span>
             <div className="strip-keys">
               <DoKey
                 tip="Copy link"
